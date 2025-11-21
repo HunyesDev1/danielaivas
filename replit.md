@@ -1,7 +1,7 @@
-# Discord Moderation Bot
+# Discord Moderation & AI Bot
 
 ## Overview
-A full-featured Discord moderation bot built with Python and discord.py 2.6.4. This bot provides comprehensive moderation commands with rich embed responses and robust error handling.
+A full-featured Discord bot built with Python and discord.py 2.6.4. This bot provides comprehensive moderation commands with rich embed responses, robust error handling, and AI-powered question answering using OpenAI's GPT-4.
 
 ## Features
 
@@ -14,6 +14,12 @@ All commands use the `?` prefix and return rich embed messages:
 - **?kick @user reason** - Kick a member from the server
 - **?unban username#0000** - Unban a previously banned user
 - **?purge amount** - Delete a specified number of messages (1-100)
+
+### AI Commands
+AI-powered question answering based on custom knowledge:
+
+- **?setknowledge <text>** - (Admin only) Set the knowledge base text that the AI will use to answer questions
+- **?ask <question>** - Ask the AI a question, and it will answer based on the knowledge base
 
 ### Embed Features
 Each command returns a detailed embed showing:
@@ -45,11 +51,13 @@ Comprehensive error handling for:
    - Message Content Intent
 5. Copy the bot token
 
-### 2. Add Bot Token to Replit
+### 2. Add Secrets to Replit
 1. Click on the "Secrets" tab in Replit (lock icon in left sidebar)
-2. Add a new secret:
+2. Add these secrets:
    - Key: `DISCORD_TOKEN`
-   - Value: Your Discord bot token from step 1
+     Value: Your Discord bot token from step 1
+   - Key: `OPENAI_API_KEY`
+     Value: Your OpenAI API key from https://platform.openai.com/api-keys
 
 ### 3. Invite Bot to Server
 Generate an invite link with these permissions:
@@ -75,6 +83,7 @@ Bot is ready! Logged in as <BotName> (ID: <BotID>)
 ### Dependencies
 - Python 3.11
 - discord.py 2.6.4
+- openai 2.8.1
 - Built-in Python modules: os, datetime, typing
 
 ### Configuration
@@ -103,6 +112,7 @@ The bot needs these Discord permissions to function:
 
 ## Usage Examples
 
+### Moderation Commands
 ```
 ?timeout @spammer 60 Spamming in general chat
 ?ban @rulebreaker Repeated violations of server rules
@@ -112,12 +122,24 @@ The bot needs these Discord permissions to function:
 ?purge 50
 ```
 
+### AI Commands
+```
+?setknowledge Our server is a gaming community. We host weekly tournaments every Friday at 8 PM EST. Our main games are Valorant and League of Legends. New members get a special role after being active for 7 days.
+
+?ask What time are the tournaments?
+?ask What games does this server focus on?
+?ask How do I get the special member role?
+```
+
 ## Recent Changes
 - **2024-11-21**: Initial bot creation with all core moderation features
   - Implemented timeout, untimeout, ban, kick, unban, and purge commands
   - Added comprehensive error handling and permission checks
   - Created rich embed responses for all commands
   - Set up proper intents configuration for members and message content
+  - Added AI-powered question answering with OpenAI GPT-4o
+  - Implemented ?setknowledge command for admins to set custom knowledge base
+  - Implemented ?ask command for users to ask questions based on the knowledge base
 
 ## User Preferences
 None specified yet.

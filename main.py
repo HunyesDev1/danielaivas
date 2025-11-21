@@ -3,12 +3,18 @@ import discord
 from discord.ext import commands
 from datetime import timedelta
 from typing import Optional, Union
+from openai import AsyncOpenAI
 
 intents = discord.Intents.default()
 intents.members = True
 intents.message_content = True
 
 bot = commands.Bot(command_prefix='?', intents=intents)
+
+openai_api_key = os.environ.get("OPENAI_API_KEY")
+openai_client = AsyncOpenAI(api_key=openai_api_key) if openai_api_key else None
+
+knowledge_base = ""
 
 @bot.event
 async def on_ready():
@@ -367,6 +373,89 @@ async def purge_error(ctx, error):
         await ctx.send(embed=embed)
     elif isinstance(error, commands.BadArgument):
         embed = create_error_embed("Invalid Arguments", "Please provide a valid number of messages to delete.")
+        await ctx.send(embed=embed)
+
+@bot.command(name='setknowledge')
+@commands.has_permissions(administrator=True)
+async def setknowledge(ctx, *, text: str):
+    global knowledge_base
+    knowledge_base = text
+    
+    embed = discord.Embed(
+        title="✅ Knowledge Base Updated",
+        description=f"Successfully updated the AI knowledge base with {len(text)} characters.",
+        color=discord.Color.green(),
+        timestamp=discord.utils.utcnow()
+    )
+    embed.add_field(name="Updated by", value=ctx.author.mention, inline=False)
+    embed.add_field(name="Preview", value=text[:200] + ("..." if len(text) > 200 else ""), inline=False)
+    
+    await ctx.send(embed=embed)
+
+@setknowledge.error
+async def setknowledge_error(ctx, error):
+    if isinstance(error, commands.MissingPermissions):
+        embed = create_error_embed("Missing Permissions", "Only administrators can update the knowledge base.")
+        await ctx.send(embed=embed)
+    elif isinstance(error, commands.MissingRequiredArgument):
+        embed = create_error_embed("Missing Arguments", "Usage: `?setknowledge <text>`\nExample: `?setknowledge Our server is about gaming and we have weekly tournaments.`")
+        await ctx.send(embed=embed)
+
+@bot.command(name='ask')
+async def ask(ctx, *, question: str):
+    global knowledge_base
+    
+    if not openai_client:
+        embed = create_error_embed("AI Not Configured", "The OpenAI API key hasn't been configured. Please contact an administrator to set up the OPENAI_API_KEY in Replit Secrets.")
+        await ctx.send(embed=embed)
+        return
+    
+    if not knowledge_base:
+        embed = create_error_embed("No Knowledge Base", "The knowledge base hasn't been set yet. An administrator needs to use `?setknowledge <text>` first.")
+        await ctx.send(embed=embed)
+        return
+    
+    try:
+        async with ctx.typing():
+            response = await openai_client.chat.completions.create(
+                model="gpt-4o",
+                messages=[
+                    {
+                        "role": "system",
+                        "content": f"You are a helpful assistant answering questions based on the following information:\n\n{knowledge_base}\n\nOnly answer questions based on this information. If the question cannot be answered from this information, politely say you don't have that information in your knowledge base."
+                    },
+                    {
+                        "role": "user",
+                        "content": question
+                    }
+                ],
+                max_tokens=500
+            )
+            
+            answer = response.choices[0].message.content
+            
+            embed = discord.Embed(
+                title="🤖 AI Answer",
+                color=discord.Color.blue(),
+                timestamp=discord.utils.utcnow()
+            )
+            embed.add_field(name="Question", value=question, inline=False)
+            embed.add_field(name="Answer", value=answer, inline=False)
+            embed.set_footer(text=f"Asked by {ctx.author.display_name}", icon_url=ctx.author.display_avatar.url)
+            
+            await ctx.send(embed=embed)
+    
+    except Exception as e:
+        error_message = "An error occurred while processing your request. Please try again later or contact an administrator."
+        if "authentication" in str(e).lower() or "api key" in str(e).lower():
+            error_message = "The OpenAI API key is invalid or missing. Please contact an administrator."
+        embed = create_error_embed("AI Error", error_message)
+        await ctx.send(embed=embed)
+
+@ask.error
+async def ask_error(ctx, error):
+    if isinstance(error, commands.MissingRequiredArgument):
+        embed = create_error_embed("Missing Arguments", "Usage: `?ask <your question>`\nExample: `?ask What are the server rules?`")
         await ctx.send(embed=embed)
 
 if __name__ == "__main__":
