@@ -27,3 +27,8 @@ args = "python main.py"
 
 [workflows.workflow.metadata]
 outputType = "console"
+
+[userenv]
+
+[userenv.shared]
+DISCORD_TOKEN = "720161fe3441dd9e73f2a814b1799004fedaa5ad9a6527dfef881758a94e3bcb"
