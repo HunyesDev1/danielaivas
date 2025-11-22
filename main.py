@@ -20,11 +20,12 @@ gemini_client = genai.Client(api_key=gemini_api_key) if gemini_api_key else None
 knowledge_base = ""
 ai_channel_id = None
 report_channel_id = None
+general_channel_id = None
 
 DOWNLOAD_LINK = "https://www.meta.com/en-gb/experiences/monkey-buddys/5282789891825317/?srsltid=AfmBOortkDhAGp6DnzSazrAy9dxur1UNIwgFlcUS0v_IWoNTS8cvwjgf"
 
 def load_data():
-    global knowledge_base, ai_channel_id, report_channel_id
+    global knowledge_base, ai_channel_id, report_channel_id, general_channel_id
     if os.path.exists(DATA_FILE):
         try:
             with open(DATA_FILE, 'r') as f:
@@ -32,6 +33,7 @@ def load_data():
                 knowledge_base = data.get("knowledge_base", "")
                 ai_channel_id = data.get("ai_channel_id", None)
                 report_channel_id = data.get("report_channel_id", None)
+                general_channel_id = data.get("general_channel_id", None)
         except:
             pass
 
@@ -40,7 +42,8 @@ def save_data():
         json.dump({
             "knowledge_base": knowledge_base,
             "ai_channel_id": ai_channel_id,
-            "report_channel_id": report_channel_id
+            "report_channel_id": report_channel_id,
+            "general_channel_id": general_channel_id
         }, f)
 
 @bot.event
@@ -56,67 +59,34 @@ async def on_ready():
         print(f'Bot is ready! Logged in as {bot.user.name} (ID: {bot.user.id})')
         print('------')
 
-def is_support_question(question: str) -> bool:
-    """Check if question is related to Monkey Buddys support"""
-    support_keywords = [
-        "monkey buddys", "how to", "where", "what", "when", "gameplay",
-        "game", "feature", "item", "menu", "account", "friend", "lobby", "mode",
-        "earn", "money", "job", "map", "cabin", "mall", "instruction", "tutorial",
-        "problem", "issue", "help", "can", "do", "access", "play", "join", "download", "install"
-    ]
-    question_lower = question.lower()
-    return any(keyword in question_lower for keyword in support_keywords)
-
-def is_download_question(question: str) -> bool:
-    """Check if question is specifically about downloading"""
-    download_keywords = ["download", "where to download", "how to download", "install monkey", "get monkey"]
-    question_lower = question.lower()
-    return any(keyword in question_lower for keyword in download_keywords)
-
 @bot.event
 async def on_message(message):
-    global ai_channel_id, knowledge_base, report_channel_id
+    global ai_channel_id, knowledge_base, report_channel_id, general_channel_id
     
     if message.author == bot.user:
         return
     
     if ai_channel_id and message.channel.id == ai_channel_id and knowledge_base:
-        # Check if it's a download question
-        if is_download_question(message.content):
-            embed = discord.Embed(
-                title="📥 Download Monkey Buddys",
-                description="You can download Monkey Buddys using one of these methods:",
-                color=discord.Color.green(),
-                timestamp=discord.utils.utcnow()
-            )
-            embed.add_field(
-                name="Option 1: Direct Link",
-                value=f"[Click here to download]({DOWNLOAD_LINK})",
-                inline=False
-            )
-            embed.add_field(
-                name="Option 2: App Lab",
-                value="Search for **Monkey Buddys** on Meta App Lab (VR)",
-                inline=False
-            )
-            embed.set_footer(text=f"Question from {message.author.display_name}", icon_url=message.author.display_avatar.url)
-            await message.reply(embed=embed, mention_author=False)
-            return
-        
-        # Check if it's a support-related question
-        if not is_support_question(message.content):
-            # Off-topic, don't reply
-            return
-        
         async with message.channel.typing():
+            def detect_message_type():
+                try:
+                    response = gemini_client.models.generate_content(
+                        model="gemini-2.5-flash",
+                        contents=f"Classify this message into ONE of these categories. Respond with ONLY the category name:\n\n1. DOWNLOAD - asking how to download, get, or install the game\n2. BUG - reporting a technical issue, bug, or crash\n3. GAMEPLAY - asking about gameplay, features, how-to, guides\n4. CASUAL - casual chat, unrelated to game support\n\nMessage: {message.content}"
+                    )
+                    return response.text.strip().upper()
+                except Exception as e:
+                    print(f"Error detecting message type: {e}")
+                    return "UNKNOWN"
+            
             def get_ai_response():
                 try:
                     return gemini_client.models.generate_content(
                         model="gemini-2.5-flash",
-                        contents=f"You are a helpful assistant. Answer questions based on this information:\n\n{knowledge_base}\n\nIf the user's question cannot be answered from this information, respond with 'NOT_IN_KB' (this is a marker, don't show this to the user).\n\nUser question: {message.content}"
+                        contents=f"You are a helpful assistant. Answer questions based on this information:\n\n{knowledge_base}\n\nIf the user's question cannot be answered from this information, respond with 'NOT_IN_KB'.\n\nUser question: {message.content}"
                     )
                 except Exception as e:
-                    print(f"Gemini API Error: {e}")
+                    print(f"Error in AI response: {e}")
                     return None
             
             try:
@@ -124,63 +94,106 @@ async def on_message(message):
                     await message.reply("⚠️ AI is not configured.", mention_author=False)
                     return
                 
-                response = await bot.loop.run_in_executor(None, get_ai_response)
+                message_type = await bot.loop.run_in_executor(None, detect_message_type)
                 
-                if response is None:
-                    return
+                if message_type == "DOWNLOAD":
+                    embed = discord.Embed(
+                        title="📥 Download Monkey Buddys",
+                        description="You can download Monkey Buddys using one of these methods:",
+                        color=discord.Color.green(),
+                        timestamp=discord.utils.utcnow()
+                    )
+                    embed.add_field(
+                        name="Option 1: Direct Link",
+                        value=f"[Click here to download]({DOWNLOAD_LINK})",
+                        inline=False
+                    )
+                    embed.add_field(
+                        name="Option 2: App Lab",
+                        value="Search for **Monkey Buddys** on Meta App Lab (VR)",
+                        inline=False
+                    )
+                    embed.set_footer(text=f"Question from {message.author.display_name}", icon_url=message.author.display_avatar.url)
+                    await message.reply(embed=embed, mention_author=False)
                 
-                answer = response.text
-                
-                if "NOT_IN_KB" in answer:
-                    # Create a contextual response
-                    question_lower = message.content.lower()
-                    
-                    if any(word in question_lower for word in ["download", "get", "install"]):
-                        response_text = "I don't have specific details about that. Try searching for **Monkey Buddys** on Meta App Lab or visit the download page!"
-                    elif any(word in question_lower for word in ["how", "do", "tutorial", "guide"]):
-                        response_text = "I don't have information about that. Try checking the in-game tutorial or settings!"
-                    elif any(word in question_lower for word in ["price", "cost", "money", "buy"]):
-                        response_text = "I don't have that pricing information. Check the shop or your account settings!"
-                    elif any(word in question_lower for word in ["account", "username", "profile"]):
-                        response_text = "I don't have details about that. Check your Meta account settings!"
-                    else:
-                        response_text = "I'm not sure about that one! 🤔 Feel free to ask something else or check the in-game menus."
-                    
-                    await message.reply(response_text, mention_author=False)
-                    
+                elif message_type == "BUG":
+                    response_text = "We're sorry you're experiencing an issue! "
                     if report_channel_id:
-                        try:
+                        report_channel = bot.get_channel(report_channel_id)
+                        if report_channel:
+                            response_text += f"Please make a detailed report in {report_channel.mention} and our support team will help you as soon as possible."
+                        else:
+                            response_text += "Please contact our support team for assistance."
+                    else:
+                        response_text += "Please contact our support team for assistance."
+                    await message.reply(response_text, mention_author=False)
+                
+                elif message_type == "GAMEPLAY":
+                    response = await bot.loop.run_in_executor(None, get_ai_response)
+                    
+                    if response is None:
+                        await message.reply("❌ Error generating response", mention_author=False)
+                        return
+                    
+                    answer = response.text
+                    
+                    if "NOT_IN_KB" in answer:
+                        response_text = "I'm not sure about that one! 🤔 "
+                        if report_channel_id:
                             report_channel = bot.get_channel(report_channel_id)
                             if report_channel:
-                                embed = discord.Embed(
-                                    title="📋 Unanswered Question Report",
-                                    description=message.content,
-                                    color=discord.Color.orange(),
-                                    timestamp=discord.utils.utcnow()
-                                )
-                                embed.add_field(name="Asked by", value=f"{message.author.mention} ({message.author})", inline=False)
-                                embed.add_field(name="Channel", value=message.channel.mention, inline=False)
-                                embed.add_field(name="Server", value=message.guild.name, inline=False)
-                                embed.set_footer(text=f"Message ID: {message.id}")
-                                
-                                await report_channel.send(embed=embed)
-                        except Exception as e:
-                            print(f"Failed to send report: {e}")
-                else:
-                    if len(answer) > 1024:
-                        embed = discord.Embed(
-                            title="📚 Answer",
-                            description=answer,
-                            color=discord.Color.blue(),
-                            timestamp=discord.utils.utcnow()
-                        )
-                        embed.set_footer(text=f"Question from {message.author.display_name}", icon_url=message.author.display_avatar.url)
-                        await message.reply(embed=embed, mention_author=False)
+                                response_text += f"Please ask in {report_channel.mention} and our support team will help!"
+                            else:
+                                response_text += "Feel free to ask something else!"
+                        else:
+                            response_text += "Feel free to ask something else!"
+                        await message.reply(response_text, mention_author=False)
+                        
+                        if report_channel_id:
+                            try:
+                                report_channel = bot.get_channel(report_channel_id)
+                                if report_channel:
+                                    embed = discord.Embed(
+                                        title="📋 Unanswered Question Report",
+                                        description=message.content,
+                                        color=discord.Color.orange(),
+                                        timestamp=discord.utils.utcnow()
+                                    )
+                                    embed.add_field(name="Asked by", value=f"{message.author.mention} ({message.author})", inline=False)
+                                    embed.add_field(name="Channel", value=message.channel.mention, inline=False)
+                                    embed.add_field(name="Server", value=message.guild.name, inline=False)
+                                    embed.set_footer(text=f"Message ID: {message.id}")
+                                    await report_channel.send(embed=embed)
+                            except Exception as e:
+                                print(f"Failed to send report: {e}")
                     else:
-                        await message.reply(answer, mention_author=False)
+                        if len(answer) > 1024:
+                            embed = discord.Embed(
+                                title="📚 Answer",
+                                description=answer,
+                                color=discord.Color.blue(),
+                                timestamp=discord.utils.utcnow()
+                            )
+                            embed.set_footer(text=f"Question from {message.author.display_name}", icon_url=message.author.display_avatar.url)
+                            await message.reply(embed=embed, mention_author=False)
+                        else:
+                            await message.reply(answer, mention_author=False)
+                
+                elif message_type == "CASUAL":
+                    response_text = "Hey! This channel is for support questions. "
+                    if general_channel_id:
+                        general_channel = bot.get_channel(general_channel_id)
+                        if general_channel:
+                            response_text += f"Please take your conversation to {general_channel.mention}!"
+                        else:
+                            response_text += "Please use a different channel for casual chat!"
+                    else:
+                        response_text += "Please use a different channel for casual chat!"
+                    await message.reply(response_text, mention_author=False)
+                
             except Exception as e:
-                print(f"Error in AI response: {e}")
-                await message.reply(f"❌ Error generating response: {str(e)}", mention_author=False)
+                print(f"Error in on_message: {e}")
+                await message.reply(f"❌ Error: {str(e)}", mention_author=False)
     else:
         await bot.process_commands(message)
 
@@ -261,7 +274,7 @@ async def setaichannel_slash(interaction: discord.Interaction, channel: discord.
     
     await interaction.response.send_message(embed=embed)
 
-@bot.tree.command(name="setreportchannel", description="Set the channel where unanswered questions are reported")
+@bot.tree.command(name="setreportchannel", description="Set the channel for bug reports")
 @app_commands.checks.has_permissions(administrator=True)
 async def setreportchannel_slash(interaction: discord.Interaction, channel: discord.TextChannel):
     global report_channel_id
@@ -270,7 +283,25 @@ async def setreportchannel_slash(interaction: discord.Interaction, channel: disc
     
     embed = discord.Embed(
         title="✅ Report Channel Set",
-        description=f"Unanswered questions will now be reported to {channel.mention}.",
+        description=f"Bug reports and unanswered questions will be posted to {channel.mention}.",
+        color=discord.Color.green(),
+        timestamp=discord.utils.utcnow()
+    )
+    embed.add_field(name="Set by", value=interaction.user.mention, inline=False)
+    embed.add_field(name="Channel", value=channel.mention, inline=False)
+    
+    await interaction.response.send_message(embed=embed)
+
+@bot.tree.command(name="setgeneralchannel", description="Set the channel for general chat")
+@app_commands.checks.has_permissions(administrator=True)
+async def setgeneralchannel_slash(interaction: discord.Interaction, channel: discord.TextChannel):
+    global general_channel_id
+    general_channel_id = channel.id
+    save_data()
+    
+    embed = discord.Embed(
+        title="✅ General Channel Set",
+        description=f"Users will be directed to {channel.mention} for casual chat.",
         color=discord.Color.green(),
         timestamp=discord.utils.utcnow()
     )
@@ -323,41 +354,6 @@ async def viewknowledge_slash(interaction: discord.Interaction):
         embed.add_field(name="Total Size", value=f"{len(knowledge_base)} characters", inline=False)
         await interaction.response.send_message(embed=embed)
 
-@bot.tree.command(name="help", description="View all available commands")
-async def help_slash(interaction: discord.Interaction):
-    embed = discord.Embed(
-        title="🤖 Bot Commands",
-        description="Here are all available commands:",
-        color=discord.Color.blurple(),
-        timestamp=discord.utils.utcnow()
-    )
-    
-    embed.add_field(
-        name="🧠 AI & Knowledge Base",
-        value="`/setknowledge` - Set the knowledge base\n`/addknowledge` - Add to knowledge base\n`/clearknowledge` - Clear knowledge base\n`/viewknowledge` - View full knowledge base",
-        inline=False
-    )
-    
-    embed.add_field(
-        name="⚙️ Configuration",
-        value="`/setaichannel` - Set AI response channel\n`/setreportchannel` - Set unanswered question report channel\n`/help` - View all commands\n`/status` - Check bot configuration",
-        inline=False
-    )
-    
-    embed.add_field(
-        name="👥 Utility (Prefix)",
-        value="`?member` - See total member count",
-        inline=False
-    )
-    
-    embed.add_field(
-        name="💡 How It Works",
-        value="1. Set your knowledge base with `/setknowledge`\n2. Set the AI channel with `/setaichannel`\n3. Optionally set a report channel with `/setreportchannel`\n4. Ask questions in the AI channel!\n\nIf a question is support-related but not in the knowledge base, the bot replies with a helpful message and reports it.",
-        inline=False
-    )
-    
-    await interaction.response.send_message(embed=embed)
-
 @bot.tree.command(name="status", description="View bot configuration status")
 @app_commands.checks.has_permissions(administrator=True)
 async def status_slash(interaction: discord.Interaction):
@@ -371,14 +367,15 @@ async def status_slash(interaction: discord.Interaction):
     kb_status = "✅ Set" if knowledge_base else "❌ Not Set"
     ai_channel_status = f"✅ {bot.get_channel(ai_channel_id).mention}" if ai_channel_id and bot.get_channel(ai_channel_id) else "❌ Not Set"
     report_channel_status = f"✅ {bot.get_channel(report_channel_id).mention}" if report_channel_id and bot.get_channel(report_channel_id) else "❌ Not Set"
+    general_channel_status = f"✅ {bot.get_channel(general_channel_id).mention}" if general_channel_id and bot.get_channel(general_channel_id) else "❌ Not Set"
     gemini_status = "✅ Active" if gemini_client else "❌ Not Configured"
     
     embed.add_field(name="Knowledge Base", value=kb_status, inline=True)
     embed.add_field(name="Knowledge Base Size", value=f"{len(knowledge_base)} characters" if knowledge_base else "Empty", inline=True)
     embed.add_field(name="AI Channel", value=ai_channel_status, inline=True)
     embed.add_field(name="Report Channel", value=report_channel_status, inline=True)
+    embed.add_field(name="General Channel", value=general_channel_status, inline=True)
     embed.add_field(name="Gemini API", value=gemini_status, inline=True)
-    embed.add_field(name="Bot Status", value="✅ Online", inline=True)
     
     await interaction.response.send_message(embed=embed)
 
@@ -482,14 +479,33 @@ async def setaichannel_prefix(ctx, channel: discord.TextChannel):
 @bot.command(name="setreportchannel")
 @commands.has_permissions(administrator=True)
 async def setreportchannel_prefix(ctx, channel: discord.TextChannel):
-    """Set the channel where unanswered questions are reported"""
+    """Set the channel for bug reports"""
     global report_channel_id
     report_channel_id = channel.id
     save_data()
     
     embed = discord.Embed(
         title="✅ Report Channel Set",
-        description=f"Unanswered questions will now be reported to {channel.mention}.",
+        description=f"Bug reports and unanswered questions will be posted to {channel.mention}.",
+        color=discord.Color.green(),
+        timestamp=discord.utils.utcnow()
+    )
+    embed.add_field(name="Set by", value=ctx.author.mention, inline=False)
+    embed.add_field(name="Channel", value=channel.mention, inline=False)
+    
+    await ctx.send(embed=embed)
+
+@bot.command(name="setgeneralchannel")
+@commands.has_permissions(administrator=True)
+async def setgeneralchannel_prefix(ctx, channel: discord.TextChannel):
+    """Set the channel for general chat"""
+    global general_channel_id
+    general_channel_id = channel.id
+    save_data()
+    
+    embed = discord.Embed(
+        title="✅ General Channel Set",
+        description=f"Users will be directed to {channel.mention} for casual chat.",
         color=discord.Color.green(),
         timestamp=discord.utils.utcnow()
     )
@@ -557,14 +573,17 @@ async def status_prefix(ctx):
     kb_status = "✅ Set" if knowledge_base else "❌ Not Set"
     ai_channel_status = f"✅ {bot.get_channel(ai_channel_id).mention}" if ai_channel_id and bot.get_channel(ai_channel_id) else "❌ Not Set"
     report_channel_status = f"✅ {bot.get_channel(report_channel_id).mention}" if report_channel_id and bot.get_channel(report_channel_id) else "❌ Not Set"
+    general_channel_status = f"✅ {bot.get_channel(general_channel_id).mention}" if general_channel_id and bot.get_channel(general_channel_id) else "❌ Not Set"
     gemini_status = "✅ Active" if gemini_client else "❌ Not Configured"
     
+    kb_size = f"{len(knowledge_base)} characters" if knowledge_base else "Empty"
+    
     embed.add_field(name="Knowledge Base", value=kb_status, inline=True)
-    embed.add_field(name="Knowledge Base Size", value=f"{len(knowledge_base)} characters" if knowledge_base else "Empty", inline=True)
+    embed.add_field(name="KB Size", value=kb_size, inline=True)
     embed.add_field(name="AI Channel", value=ai_channel_status, inline=True)
     embed.add_field(name="Report Channel", value=report_channel_status, inline=True)
+    embed.add_field(name="General Channel", value=general_channel_status, inline=True)
     embed.add_field(name="Gemini API", value=gemini_status, inline=True)
-    embed.add_field(name="Bot Status", value="✅ Online", inline=True)
     
     await ctx.send(embed=embed)
 
