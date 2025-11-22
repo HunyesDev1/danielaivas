@@ -60,19 +60,27 @@ async def on_message(message):
         return
     
     if ai_channel_id and message.channel.id == ai_channel_id and knowledge_base:
-        if message.content.startswith('/'):
-            await bot.process_commands(message)
-            return
-        
         async with message.channel.typing():
             def get_ai_response():
-                return gemini_client.models.generate_content(
-                    model="gemini-2.5-flash",
-                    contents=f"You are a helpful assistant. Answer questions based on this information:\n\n{knowledge_base}\n\nIf the user's question cannot be answered from this information, respond with 'I don't have that information.'\n\nUser question: {message.content}"
-                )
+                try:
+                    return gemini_client.models.generate_content(
+                        model="gemini-2.5-flash",
+                        contents=f"You are a helpful assistant. Answer questions based on this information:\n\n{knowledge_base}\n\nIf the user's question cannot be answered from this information, respond with 'I don't have that information.'\n\nUser question: {message.content}"
+                    )
+                except Exception as e:
+                    print(f"Gemini API Error: {e}")
+                    return None
             
             try:
+                if not gemini_client:
+                    await message.reply("⚠️ AI is not configured. Please set up the GEMINI_API_KEY.", mention_author=False)
+                    return
+                
                 response = await bot.loop.run_in_executor(None, get_ai_response)
+                
+                if response is None:
+                    return
+                
                 answer = response.text
                 
                 if "i don't have that information" not in answer.lower():
@@ -88,9 +96,8 @@ async def on_message(message):
                     else:
                         await message.reply(answer, mention_author=False)
             except Exception as e:
-                pass
-    else:
-        await bot.process_commands(message)
+                print(f"Error in AI response: {e}")
+                await message.reply(f"❌ Error generating response: {str(e)}", mention_author=False)
 
 def create_error_embed(title: str, description: str) -> discord.Embed:
     embed = discord.Embed(
@@ -436,6 +443,9 @@ async def setaichannel_slash(interaction: discord.Interaction, channel: discord.
     embed.add_field(name="Set by", value=interaction.user.mention, inline=False)
     embed.add_field(name="Channel", value=channel.mention, inline=False)
     
+    if not knowledge_base:
+        embed.add_field(name="⚠️ Warning", value="Knowledge base is empty! Use `/setknowledge` to add information before testing.", inline=False)
+    
     await interaction.response.send_message(embed=embed)
 
 if __name__ == "__main__":
@@ -445,6 +455,10 @@ if __name__ == "__main__":
             print("ERROR: DISCORD_TOKEN not found in environment variables.")
             print("Please add your Discord bot token to Replit Secrets with the key 'DISCORD_TOKEN'")
             exit(1)
+        
+        if not gemini_api_key:
+            print("WARNING: GEMINI_API_KEY not found in environment variables.")
+            print("The AI features will not work. Please add your Gemini API key to Replit Secrets.")
         
         load_data()
         bot.run(token)
