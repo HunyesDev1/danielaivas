@@ -31,7 +31,7 @@ outputType = "console"
 [userenv]
 
 [userenv.shared]
-DISCORD_TOKEN = "MTQ0MTU3MDYyODAyODIwNzIwNQ.GgodkU.dQT-2oD8Rw8GMFNW8AyROu3pcfPn-4S8QTRTdU"
+
 
 [deployment]
 deploymentTarget = "vm"
