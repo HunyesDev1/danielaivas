@@ -16,15 +16,15 @@ gemini_client = genai.Client(api_key=gemini_api_key) if gemini_api_key else None
 
 knowledge_base = """Monkey Buddys VR features four main gamemodes: Casual, Rising Liquid, Infection, and Freeze Tag. Players can enjoy different challenges depending on which gamemode they choose.
 
-The game offers a variety of paid items in USD. Mod Menu V1 costs $9.99 and includes platforms, moon gravity, rainbow monkey, speed boost, and the car monkey. Mod Menu V2 costs $14.99 and adds sticky and cloud platforms, ragdoll physics, and push hands to the same features as V1. The Golden Menu, priced at $9.99, allows players to spawn gold, spawn gems, use a money gun, and turn themselves golden. Individual items include Spider Monkey for $9.99 which gives a webslinging ability, Jetpack and Grappler for $4.99 each, Size Changer for $14.99, and Push and Ragdoll for $4.99. Additionally, the Dark Matter Bundle costs $7.99 and includes a dark matter cape, mask, and crown.
+The game offers a variety of paid items in USD. Mod Menu V1 costs $9.99 and includes platforms, moon gravity, rainbow monkey, speed boost, and the car monkey. Mod Menu V2 costs $14.99 and adds sticky and cloud platforms, ragdoll physics, and push hands to the same features as V1. The Golden Menu, priced at $9.99, allows players to spawn gold, spawn gems, use a money gun, and turn themselves golden. Individual items include Spider Monkey for $9.99, which gives a webslinging ability, Jetpack and Grappler for $4.99 each, Size Changer for $14.99, and Push and Ragdoll for $4.99. Additionally, the Dark Matter Bundle costs $7.99 and includes a dark matter cape, mask, and crown.
 
-Currently, the game has two maps: Forest and Mall. Players spawn in the Cabin located in the Forest. To reach the Mall, exit the cabin and follow the path to the right until you see a sign for the Mall. Inside the Mall, there are two stores: Luxury Prime, where players can purchase paid items, and Thrift Fits, where players can get cosmetics. There is also a Wardrobe located inside the mall, where players can change and equip their purchased items. If you continue further inside past Luxury Prime and up the stairs, there is an entryway that leads to the Pool Room.
+Currently, the game has two maps: Forest and Mall. Players spawn in the Cabin in the Forest. To reach the Mall, exit the cabin and follow the path to the right until you see a sign for the Mall. Inside the Mall, if you go a little ahead past Luxury Prime and through the stairs, you will find an area that leads to the Pool Room.
 
-Players can earn in-game money through a job called "The Dump," located in the Mall. To start the job, click the Start Job button on the screen inside The Dump. There are seven trashcans across the Mall and Forest — five in the Mall and two in the Forest. Players must collect nearby trash and place it into the trashcans to receive trashbags. Each trashbag delivered to the dumpster at The Dump earns 50 cash. Completing all seven bags within the eight-minute time limit gives an additional 100 bonus, for a total of 450 cash.
+Players can earn in-game money through a job called "The Dump," located in the Mall. To start, click the Start Job button on the screen inside The Dump. There are seven trashcans scattered across the Mall and Forest — five in the Mall and two in the Forest. Players must collect trash near each trashcan and put it into the trashcan to receive a trashbag. Bringing the trashbag back to the dumpster in The Dump gives 50 cash per bag. Completing all seven within the eight-minute time limit grants an additional 100 bonus, for a total of 450 cash.
 
-Joining lobbies depends on whether it is the player's first time playing. First-time players spawn at the tutorial, where following the path and jumping down will automatically place them into a public lobby. Returning players spawn in the Cabin, and going downstairs and exiting the cabin will automatically join them into a public lobby. Players can also join private lobbies by going downstairs to the board, choosing a gamemode, and entering a custom lobby code.
+Joining lobbies depends on whether it is your first time playing or not. First-time players spawn in the tutorial; by following the path and jumping down, they automatically join a public lobby. Returning players spawn in the Cabin, and by going downstairs and exiting the cabin, they are automatically placed into a public lobby. For private lobbies, go downstairs to the board, select a gamemode, and enter a custom code to join or create a private lobby.
 
-The Board is located downstairs in the Cabin and contains multiple tabs. The Lobby tab has two sections: Lobby Data, which shows room code and player count, and Create/Join, which lets players join codes and switch gamemodes. The Customizations tab allows players to change their color and face, although usernames are tied to the player's Meta account and cannot be changed. The Friends tab lets players view added friends, join them, and add new friends by holding a fist bump for five seconds. The Promo tab is where players can redeem promo codes for rewards, with codes typically announced in the Discord server. Lastly, the Settings tab offers options for smooth turn, snap turn, and adjusting graphics performance."""
+The Board, located downstairs in the Cabin, has several tabs. The Lobby Tab provides Lobby Data such as room code and number of players and a Create/Join section for joining any codes or changing gamemodes. The Customizations Tab allows players to change color and face, although usernames are fixed to the player's Meta account. The Friends Tab lets players check their friends, join them, and add friends by holding a fist bump for five seconds. The Promo Tab is where players can redeem codes for rewards, with promo codes shared on the Discord server. Lastly, the Settings Tab allows players to adjust smooth turn, snap turn, and graphics settings."""
 ai_channel_id = None
 
 @bot.event
@@ -40,11 +40,11 @@ async def on_message(message):
     if message.author == bot.user:
         return
     
-    if message.content.startswith('?'):
-        await bot.process_commands(message)
-        return
-    
     if ai_channel_id and message.channel.id == ai_channel_id and knowledge_base:
+        if message.content.startswith('?'):
+            await bot.process_commands(message)
+            return
+        
         async with message.channel.typing():
             def get_ai_response():
                 return gemini_client.models.generate_content(
@@ -60,7 +60,8 @@ async def on_message(message):
                     await message.reply(answer, mention_author=False)
             except Exception as e:
                 pass
-        return
+    else:
+        await bot.process_commands(message)
 
 def create_error_embed(title: str, description: str) -> discord.Embed:
     embed = discord.Embed(
@@ -426,6 +427,15 @@ async def setknowledge(ctx, *, text: str):
     
     await ctx.send(embed=embed)
 
+@setknowledge.error
+async def setknowledge_error(ctx, error):
+    if isinstance(error, commands.MissingPermissions):
+        embed = create_error_embed("Missing Permissions", "Only administrators can update the knowledge base.")
+        await ctx.send(embed=embed)
+    elif isinstance(error, commands.MissingRequiredArgument):
+        embed = create_error_embed("Missing Arguments", "Usage: `?setknowledge <text>`")
+        await ctx.send(embed=embed)
+
 @bot.command(name='addknowledge')
 @commands.has_permissions(administrator=True)
 async def addknowledge(ctx, *, text: str):
@@ -444,6 +454,15 @@ async def addknowledge(ctx, *, text: str):
     
     await ctx.send(embed=embed)
 
+@addknowledge.error
+async def addknowledge_error(ctx, error):
+    if isinstance(error, commands.MissingPermissions):
+        embed = create_error_embed("Missing Permissions", "Only administrators can add to the knowledge base.")
+        await ctx.send(embed=embed)
+    elif isinstance(error, commands.MissingRequiredArgument):
+        embed = create_error_embed("Missing Arguments", "Usage: `?addknowledge <text>`")
+        await ctx.send(embed=embed)
+
 @bot.command(name='clearknowledge')
 @commands.has_permissions(administrator=True)
 async def clearknowledge(ctx):
@@ -459,6 +478,12 @@ async def clearknowledge(ctx):
     embed.add_field(name="Cleared by", value=ctx.author.mention, inline=False)
     
     await ctx.send(embed=embed)
+
+@clearknowledge.error
+async def clearknowledge_error(ctx, error):
+    if isinstance(error, commands.MissingPermissions):
+        embed = create_error_embed("Missing Permissions", "Only administrators can clear the knowledge base.")
+        await ctx.send(embed=embed)
 
 @bot.command(name='setaichannel')
 @commands.has_permissions(administrator=True)
