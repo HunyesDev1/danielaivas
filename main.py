@@ -59,17 +59,17 @@ async def on_ready():
 def is_support_question(question: str) -> bool:
     """Check if question is related to Monkey Buddys support"""
     support_keywords = [
-        "monkey buddys", "download", "how to", "where", "what", "when", "gameplay",
+        "monkey buddys", "how to", "where", "what", "when", "gameplay",
         "game", "feature", "item", "menu", "account", "friend", "lobby", "mode",
         "earn", "money", "job", "map", "cabin", "mall", "instruction", "tutorial",
-        "problem", "issue", "help", "can", "do", "get", "access", "play", "join"
+        "problem", "issue", "help", "can", "do", "access", "play", "join", "download", "install"
     ]
     question_lower = question.lower()
     return any(keyword in question_lower for keyword in support_keywords)
 
 def is_download_question(question: str) -> bool:
     """Check if question is specifically about downloading"""
-    download_keywords = ["download", "where to download", "how to download", "get", "install"]
+    download_keywords = ["download", "where to download", "how to download", "install monkey", "get monkey"]
     question_lower = question.lower()
     return any(keyword in question_lower for keyword in download_keywords)
 
