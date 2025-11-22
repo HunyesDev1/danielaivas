@@ -20,15 +20,17 @@ gemini_client = genai.Client(api_key=gemini_api_key) if gemini_api_key else None
 
 knowledge_base = ""
 ai_channel_id = None
+report_channel_id = None
 
 def load_data():
-    global knowledge_base, ai_channel_id
+    global knowledge_base, ai_channel_id, report_channel_id
     if os.path.exists(DATA_FILE):
         try:
             with open(DATA_FILE, 'r') as f:
                 data = json.load(f)
                 knowledge_base = data.get("knowledge_base", "")
                 ai_channel_id = data.get("ai_channel_id", None)
+                report_channel_id = data.get("report_channel_id", None)
         except:
             pass
 
@@ -36,7 +38,8 @@ def save_data():
     with open(DATA_FILE, 'w') as f:
         json.dump({
             "knowledge_base": knowledge_base,
-            "ai_channel_id": ai_channel_id
+            "ai_channel_id": ai_channel_id,
+            "report_channel_id": report_channel_id
         }, f)
 
 @bot.event
@@ -54,7 +57,7 @@ async def on_ready():
 
 @bot.event
 async def on_message(message):
-    global ai_channel_id, knowledge_base
+    global ai_channel_id, knowledge_base, report_channel_id
     
     if message.author == bot.user:
         return
@@ -65,7 +68,7 @@ async def on_message(message):
                 try:
                     return gemini_client.models.generate_content(
                         model="gemini-2.5-flash",
-                        contents=f"You are a helpful assistant. Answer questions based on this information:\n\n{knowledge_base}\n\nIf the user's question cannot be answered from this information, respond with 'I don't have that information.'\n\nUser question: {message.content}"
+                        contents=f"You are a helpful assistant. Answer questions based on this information:\n\n{knowledge_base}\n\nIf the user's question cannot be answered from this information, respond with 'NOT_IN_KB' (this is a marker, don't show this to the user).\n\nUser question: {message.content}"
                     )
                 except Exception as e:
                     print(f"Gemini API Error: {e}")
@@ -83,7 +86,28 @@ async def on_message(message):
                 
                 answer = response.text
                 
-                if "i don't have that information" not in answer.lower():
+                if "NOT_IN_KB" in answer:
+                    await message.reply("Not according to my knowledge, no. 🤷", mention_author=False)
+                    
+                    if report_channel_id:
+                        try:
+                            report_channel = bot.get_channel(report_channel_id)
+                            if report_channel:
+                                embed = discord.Embed(
+                                    title="📋 Unanswered Question Report",
+                                    description=message.content,
+                                    color=discord.Color.orange(),
+                                    timestamp=discord.utils.utcnow()
+                                )
+                                embed.add_field(name="Asked by", value=f"{message.author.mention} ({message.author})", inline=False)
+                                embed.add_field(name="Channel", value=message.channel.mention, inline=False)
+                                embed.add_field(name="Server", value=message.guild.name, inline=False)
+                                embed.set_footer(text=f"Message ID: {message.id}")
+                                
+                                await report_channel.send(embed=embed)
+                        except Exception as e:
+                            print(f"Failed to send report: {e}")
+                else:
                     if len(answer) > 1024:
                         embed = discord.Embed(
                             title="📚 Answer",
@@ -381,8 +405,8 @@ async def setknowledge_slash(interaction: discord.Interaction, text: str):
     save_data()
     
     embed = discord.Embed(
-        title="✅ Knowledge Base Updated",
-        description=f"Successfully updated the AI knowledge base with {len(text)} characters.",
+        title="✅ Knowledge Base Set",
+        description=f"Successfully set the AI knowledge base with {len(text)} characters.",
         color=discord.Color.green(),
         timestamp=discord.utils.utcnow()
     )
@@ -445,6 +469,127 @@ async def setaichannel_slash(interaction: discord.Interaction, channel: discord.
     
     if not knowledge_base:
         embed.add_field(name="⚠️ Warning", value="Knowledge base is empty! Use `/setknowledge` to add information before testing.", inline=False)
+    
+    await interaction.response.send_message(embed=embed)
+
+@bot.tree.command(name="setreportchannel", description="Set the channel where unanswered questions are reported")
+@app_commands.checks.has_permissions(administrator=True)
+async def setreportchannel_slash(interaction: discord.Interaction, channel: discord.TextChannel):
+    global report_channel_id
+    report_channel_id = channel.id
+    save_data()
+    
+    embed = discord.Embed(
+        title="✅ Report Channel Set",
+        description=f"Unanswered questions will now be reported to {channel.mention}.",
+        color=discord.Color.green(),
+        timestamp=discord.utils.utcnow()
+    )
+    embed.add_field(name="Set by", value=interaction.user.mention, inline=False)
+    embed.add_field(name="Channel", value=channel.mention, inline=False)
+    
+    await interaction.response.send_message(embed=embed)
+
+@bot.tree.command(name="viewknowledge", description="View the complete AI knowledge base")
+@app_commands.checks.has_permissions(administrator=True)
+async def viewknowledge_slash(interaction: discord.Interaction):
+    if not knowledge_base:
+        embed = discord.Embed(
+            title="📚 Knowledge Base",
+            description="The knowledge base is currently empty.",
+            color=discord.Color.orange(),
+            timestamp=discord.utils.utcnow()
+        )
+        await interaction.response.send_message(embed=embed)
+        return
+    
+    if len(knowledge_base) > 4096:
+        embed = discord.Embed(
+            title="📚 Knowledge Base (Part 1)",
+            description=knowledge_base[:4096],
+            color=discord.Color.blue(),
+            timestamp=discord.utils.utcnow()
+        )
+        embed.add_field(name="Total Size", value=f"{len(knowledge_base)} characters", inline=False)
+        await interaction.response.send_message(embed=embed)
+        
+        remaining = knowledge_base[4096:]
+        while len(remaining) > 0:
+            chunk = remaining[:4096]
+            remaining = remaining[4096:]
+            embed = discord.Embed(
+                title="📚 Knowledge Base (Continued)",
+                description=chunk,
+                color=discord.Color.blue(),
+                timestamp=discord.utils.utcnow()
+            )
+            await interaction.channel.send(embed=embed)
+    else:
+        embed = discord.Embed(
+            title="📚 Knowledge Base",
+            description=knowledge_base,
+            color=discord.Color.blue(),
+            timestamp=discord.utils.utcnow()
+        )
+        embed.add_field(name="Total Size", value=f"{len(knowledge_base)} characters", inline=False)
+        await interaction.response.send_message(embed=embed)
+
+@bot.tree.command(name="help", description="View all available commands")
+async def help_slash(interaction: discord.Interaction):
+    embed = discord.Embed(
+        title="🤖 Bot Commands",
+        description="Here are all available commands:",
+        color=discord.Color.blurple(),
+        timestamp=discord.utils.utcnow()
+    )
+    
+    embed.add_field(
+        name="📋 Moderation Commands",
+        value="`/timeout` - Timeout a member\n`/untimeout` - Remove timeout\n`/ban` - Ban a member\n`/kick` - Kick a member\n`/unban` - Unban a user\n`/purge` - Delete messages",
+        inline=False
+    )
+    
+    embed.add_field(
+        name="🧠 AI & Knowledge Base",
+        value="`/setknowledge` - Set the knowledge base\n`/addknowledge` - Add to knowledge base\n`/clearknowledge` - Clear knowledge base\n`/viewknowledge` - View full knowledge base",
+        inline=False
+    )
+    
+    embed.add_field(
+        name="⚙️ Configuration",
+        value="`/setaichannel` - Set AI response channel\n`/setreportchannel` - Set unanswered question report channel\n`/help` - View all commands",
+        inline=False
+    )
+    
+    embed.add_field(
+        name="💡 How It Works",
+        value="1. Set your knowledge base with `/setknowledge`\n2. Set the AI channel with `/setaichannel`\n3. Optionally set a report channel with `/setreportchannel`\n4. Ask questions in the AI channel!\n\nIf a question isn't answered, the bot replies 'Not according to my knowledge, no.' and reports it.",
+        inline=False
+    )
+    
+    await interaction.response.send_message(embed=embed)
+
+@bot.tree.command(name="status", description="View bot configuration status")
+@app_commands.checks.has_permissions(administrator=True)
+async def status_slash(interaction: discord.Interaction):
+    embed = discord.Embed(
+        title="🔧 Bot Status",
+        description="Current configuration",
+        color=discord.Color.green(),
+        timestamp=discord.utils.utcnow()
+    )
+    
+    kb_status = "✅ Set" if knowledge_base else "❌ Not Set"
+    ai_channel_status = f"✅ {bot.get_channel(ai_channel_id).mention}" if ai_channel_id and bot.get_channel(ai_channel_id) else "❌ Not Set"
+    report_channel_status = f"✅ {bot.get_channel(report_channel_id).mention}" if report_channel_id and bot.get_channel(report_channel_id) else "❌ Not Set"
+    gemini_status = "✅ Active" if gemini_client else "❌ Not Configured"
+    
+    embed.add_field(name="Knowledge Base", value=kb_status, inline=True)
+    embed.add_field(name="Knowledge Base Size", value=f"{len(knowledge_base)} characters" if knowledge_base else "Empty", inline=True)
+    embed.add_field(name="AI Channel", value=ai_channel_status, inline=True)
+    embed.add_field(name="Report Channel", value=report_channel_status, inline=True)
+    embed.add_field(name="Gemini API", value=gemini_status, inline=True)
+    embed.add_field(name="Bot Status", value="✅ Online", inline=True)
     
     await interaction.response.send_message(embed=embed)
 

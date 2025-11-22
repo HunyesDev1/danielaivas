@@ -151,14 +151,19 @@ The bot needs these Discord permissions to function:
 ```
 
 ## Recent Changes
-- **2024-11-22 (Latest)**: Complete AI system redesign
-  - Removed ?ask command - replaced with auto-reply in specific channel
-  - Added ?setaichannel command to designate AI response channel
-  - Bot now listens to ALL messages in designated channel and auto-replies
-  - Replies with plain text only (no embeds)
-  - Only replies if answer found in knowledge base (silent otherwise)
-  - Fixed all duplicate embed issues
-  - Cleaned up on_message handler to prevent conflicts
+- **2024-11-22 (Latest)**: Converted to slash commands with advanced reporting
+  - All commands now use slash commands (/)
+  - Added `/setreportchannel` to designate where unanswered questions are reported
+  - When a question isn't answered, bot replies "Not according to my knowledge, no." and sends report
+  - Added `/viewknowledge` to see the complete knowledge base
+  - Added `/help` command to view all available commands
+  - Added `/status` command to check bot configuration
+  - Unanswered questions include full details: user, channel, server, message ID
+  - Data persistence implemented with bot_data.json (survives bot restarts)
+  - All data automatically saves when commands are used
+- **2024-11-22**: Converted all commands to slash commands
+  - Migrated from prefix commands (?) to slash commands (/)
+  - Enhanced embeds and messaging throughout
 - **2024-11-22**: Switched to Google Gemini for permanently free AI
   - Replaced OpenAI with Google Gemini API (permanently free, no credit card required)
   - Updated all AI commands to use google-genai library
@@ -167,9 +172,6 @@ The bot needs these Discord permissions to function:
   - Added comprehensive error handling and permission checks
   - Created rich embed responses for all commands
   - Set up proper intents configuration for members and message content
-  - Added AI-powered question answering with OpenAI GPT-4o
-  - Implemented ?setknowledge command for admins to set custom knowledge base
-  - Implemented ?ask command for users to ask questions based on the knowledge base
 
 ## User Preferences
 None specified yet.
