@@ -253,6 +253,29 @@ async def clearknowledge_slash(interaction: discord.Interaction):
     
     await interaction.response.send_message(embed=embed)
 
+@bot.tree.command(name="setup", description="Complete bot setup - set all channels at once")
+@app_commands.checks.has_permissions(administrator=True)
+async def setup_slash(interaction: discord.Interaction, ai_channel: discord.TextChannel, report_channel: discord.TextChannel, general_channel: discord.TextChannel):
+    global ai_channel_id, report_channel_id, general_channel_id
+    ai_channel_id = ai_channel.id
+    report_channel_id = report_channel.id
+    general_channel_id = general_channel.id
+    save_data()
+    
+    embed = discord.Embed(
+        title="✅ Bot Setup Complete!",
+        description="All channels have been configured successfully.",
+        color=discord.Color.green(),
+        timestamp=discord.utils.utcnow()
+    )
+    embed.add_field(name="🤖 AI Channel", value=ai_channel.mention, inline=False)
+    embed.add_field(name="🐛 Report Channel", value=report_channel.mention, inline=False)
+    embed.add_field(name="💬 General Channel", value=general_channel.mention, inline=False)
+    embed.add_field(name="Setup by", value=interaction.user.mention, inline=False)
+    embed.add_field(name="⚠️ Next Step", value="Use `/setknowledge` to add your game information, then you're ready to go!", inline=False)
+    
+    await interaction.response.send_message(embed=embed)
+
 @bot.tree.command(name="setaichannel", description="Set the channel where AI replies to messages")
 @app_commands.checks.has_permissions(administrator=True)
 async def setaichannel_slash(interaction: discord.Interaction, channel: discord.TextChannel):
