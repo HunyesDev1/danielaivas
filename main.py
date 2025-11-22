@@ -33,15 +33,11 @@ async def on_ready():
         print(f'Bot is ready! Logged in as {bot.user.name} (ID: {bot.user.id})')
         print('------')
 
-@bot.event
-async def on_message(message):
+@bot.listen("on_message")
+async def ai_channel_listener(message):
     global ai_channel_id, knowledge_base
     
-    if message.author == bot.user:
-        return
-    
-    if message.content.startswith('?'):
-        await bot.process_commands(message)
+    if message.author == bot.user or message.content.startswith('?'):
         return
     
     if ai_channel_id and message.channel.id == ai_channel_id and knowledge_base:
