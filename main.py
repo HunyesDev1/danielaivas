@@ -52,49 +52,48 @@ def create_success_embed(action: str, moderator: discord.Member, target: Union[d
 @bot.command(name='timeout')
 @commands.has_permissions(moderate_members=True)
 async def timeout(ctx, member: discord.Member, minutes: int, *, reason: Optional[str] = None):
+    if not ctx.guild.me.guild_permissions.moderate_members:
+        embed = create_error_embed("Missing Permissions", "I don't have permission to timeout members.")
+        await ctx.send(embed=embed)
+        return
+    
+    if member == ctx.author:
+        embed = create_error_embed("Invalid Target", "You cannot timeout yourself.")
+        await ctx.send(embed=embed)
+        return
+    
+    if member == ctx.guild.owner:
+        embed = create_error_embed("Invalid Target", "You cannot timeout the server owner.")
+        await ctx.send(embed=embed)
+        return
+    
+    if member.top_role >= ctx.author.top_role and ctx.author != ctx.guild.owner:
+        embed = create_error_embed("Invalid Target", "You cannot timeout someone with a higher or equal role.")
+        await ctx.send(embed=embed)
+        return
+    
+    if member.top_role >= ctx.guild.me.top_role:
+        embed = create_error_embed("Invalid Target", "I cannot timeout someone with a higher or equal role than me.")
+        await ctx.send(embed=embed)
+        return
+    
+    if minutes <= 0:
+        embed = create_error_embed("Invalid Duration", "Timeout duration must be greater than 0 minutes.")
+        await ctx.send(embed=embed)
+        return
+    
+    if minutes > 40320:
+        embed = create_error_embed("Invalid Duration", "Timeout duration cannot exceed 28 days (40320 minutes).")
+        await ctx.send(embed=embed)
+        return
+    
     try:
-        if not ctx.guild.me.guild_permissions.moderate_members:
-            embed = create_error_embed("Missing Permissions", "I don't have permission to timeout members.")
-            await ctx.send(embed=embed)
-            return
-        
-        if member == ctx.author:
-            embed = create_error_embed("Invalid Target", "You cannot timeout yourself.")
-            await ctx.send(embed=embed)
-            return
-        
-        if member == ctx.guild.owner:
-            embed = create_error_embed("Invalid Target", "You cannot timeout the server owner.")
-            await ctx.send(embed=embed)
-            return
-        
-        if member.top_role >= ctx.author.top_role and ctx.author != ctx.guild.owner:
-            embed = create_error_embed("Invalid Target", "You cannot timeout someone with a higher or equal role.")
-            await ctx.send(embed=embed)
-            return
-        
-        if member.top_role >= ctx.guild.me.top_role:
-            embed = create_error_embed("Invalid Target", "I cannot timeout someone with a higher or equal role than me.")
-            await ctx.send(embed=embed)
-            return
-        
-        if minutes <= 0:
-            embed = create_error_embed("Invalid Duration", "Timeout duration must be greater than 0 minutes.")
-            await ctx.send(embed=embed)
-            return
-        
-        if minutes > 40320:
-            embed = create_error_embed("Invalid Duration", "Timeout duration cannot exceed 28 days (40320 minutes).")
-            await ctx.send(embed=embed)
-            return
-        
         duration = timedelta(minutes=minutes)
         await member.timeout(duration, reason=reason)
         
         duration_text = f"{minutes} minute{'s' if minutes != 1 else ''}"
         embed = create_success_embed("User Timed Out", ctx.author, member, reason, duration_text)
         await ctx.send(embed=embed)
-        
     except discord.Forbidden:
         embed = create_error_embed("Permission Error", "I don't have permission to timeout this user.")
         await ctx.send(embed=embed)
@@ -120,22 +119,21 @@ async def timeout_error(ctx, error):
 @bot.command(name='untimeout')
 @commands.has_permissions(moderate_members=True)
 async def untimeout(ctx, member: discord.Member):
+    if not ctx.guild.me.guild_permissions.moderate_members:
+        embed = create_error_embed("Missing Permissions", "I don't have permission to remove timeouts.")
+        await ctx.send(embed=embed)
+        return
+    
+    if member.timed_out_until is None:
+        embed = create_error_embed("Not Timed Out", "This user is not currently timed out.")
+        await ctx.send(embed=embed)
+        return
+    
     try:
-        if not ctx.guild.me.guild_permissions.moderate_members:
-            embed = create_error_embed("Missing Permissions", "I don't have permission to remove timeouts.")
-            await ctx.send(embed=embed)
-            return
-        
-        if member.timed_out_until is None:
-            embed = create_error_embed("Not Timed Out", "This user is not currently timed out.")
-            await ctx.send(embed=embed)
-            return
-        
         await member.timeout(None)
         
         embed = create_success_embed("Timeout Removed", ctx.author, member, "Timeout removed")
         await ctx.send(embed=embed)
-        
     except discord.Forbidden:
         embed = create_error_embed("Permission Error", "I don't have permission to remove timeout from this user.")
         await ctx.send(embed=embed)
@@ -158,38 +156,37 @@ async def untimeout_error(ctx, error):
 @bot.command(name='ban')
 @commands.has_permissions(ban_members=True)
 async def ban(ctx, member: discord.Member, *, reason: Optional[str] = None):
+    if not ctx.guild.me.guild_permissions.ban_members:
+        embed = create_error_embed("Missing Permissions", "I don't have permission to ban members.")
+        await ctx.send(embed=embed)
+        return
+    
+    if member == ctx.author:
+        embed = create_error_embed("Invalid Target", "You cannot ban yourself.")
+        await ctx.send(embed=embed)
+        return
+    
+    if member == ctx.guild.owner:
+        embed = create_error_embed("Invalid Target", "You cannot ban the server owner.")
+        await ctx.send(embed=embed)
+        return
+    
+    if member.top_role >= ctx.author.top_role and ctx.author != ctx.guild.owner:
+        embed = create_error_embed("Invalid Target", "You cannot ban someone with a higher or equal role.")
+        await ctx.send(embed=embed)
+        return
+    
+    if member.top_role >= ctx.guild.me.top_role:
+        embed = create_error_embed("Invalid Target", "I cannot ban someone with a higher or equal role than me.")
+        await ctx.send(embed=embed)
+        return
+    
     try:
-        if not ctx.guild.me.guild_permissions.ban_members:
-            embed = create_error_embed("Missing Permissions", "I don't have permission to ban members.")
-            await ctx.send(embed=embed)
-            return
-        
-        if member == ctx.author:
-            embed = create_error_embed("Invalid Target", "You cannot ban yourself.")
-            await ctx.send(embed=embed)
-            return
-        
-        if member == ctx.guild.owner:
-            embed = create_error_embed("Invalid Target", "You cannot ban the server owner.")
-            await ctx.send(embed=embed)
-            return
-        
-        if member.top_role >= ctx.author.top_role and ctx.author != ctx.guild.owner:
-            embed = create_error_embed("Invalid Target", "You cannot ban someone with a higher or equal role.")
-            await ctx.send(embed=embed)
-            return
-        
-        if member.top_role >= ctx.guild.me.top_role:
-            embed = create_error_embed("Invalid Target", "I cannot ban someone with a higher or equal role than me.")
-            await ctx.send(embed=embed)
-            return
-        
         await member.ban(reason=reason)
         
         embed = create_success_embed("User Banned", ctx.author, member, reason)
         embed.color = discord.Color.red()
         await ctx.send(embed=embed)
-        
     except discord.Forbidden:
         embed = create_error_embed("Permission Error", "I don't have permission to ban this user.")
         await ctx.send(embed=embed)
@@ -212,38 +209,37 @@ async def ban_error(ctx, error):
 @bot.command(name='kick')
 @commands.has_permissions(kick_members=True)
 async def kick(ctx, member: discord.Member, *, reason: Optional[str] = None):
+    if not ctx.guild.me.guild_permissions.kick_members:
+        embed = create_error_embed("Missing Permissions", "I don't have permission to kick members.")
+        await ctx.send(embed=embed)
+        return
+    
+    if member == ctx.author:
+        embed = create_error_embed("Invalid Target", "You cannot kick yourself.")
+        await ctx.send(embed=embed)
+        return
+    
+    if member == ctx.guild.owner:
+        embed = create_error_embed("Invalid Target", "You cannot kick the server owner.")
+        await ctx.send(embed=embed)
+        return
+    
+    if member.top_role >= ctx.author.top_role and ctx.author != ctx.guild.owner:
+        embed = create_error_embed("Invalid Target", "You cannot kick someone with a higher or equal role.")
+        await ctx.send(embed=embed)
+        return
+    
+    if member.top_role >= ctx.guild.me.top_role:
+        embed = create_error_embed("Invalid Target", "I cannot kick someone with a higher or equal role than me.")
+        await ctx.send(embed=embed)
+        return
+    
     try:
-        if not ctx.guild.me.guild_permissions.kick_members:
-            embed = create_error_embed("Missing Permissions", "I don't have permission to kick members.")
-            await ctx.send(embed=embed)
-            return
-        
-        if member == ctx.author:
-            embed = create_error_embed("Invalid Target", "You cannot kick yourself.")
-            await ctx.send(embed=embed)
-            return
-        
-        if member == ctx.guild.owner:
-            embed = create_error_embed("Invalid Target", "You cannot kick the server owner.")
-            await ctx.send(embed=embed)
-            return
-        
-        if member.top_role >= ctx.author.top_role and ctx.author != ctx.guild.owner:
-            embed = create_error_embed("Invalid Target", "You cannot kick someone with a higher or equal role.")
-            await ctx.send(embed=embed)
-            return
-        
-        if member.top_role >= ctx.guild.me.top_role:
-            embed = create_error_embed("Invalid Target", "I cannot kick someone with a higher or equal role than me.")
-            await ctx.send(embed=embed)
-            return
-        
         await member.kick(reason=reason)
         
         embed = create_success_embed("User Kicked", ctx.author, member, reason)
         embed.color = discord.Color.orange()
         await ctx.send(embed=embed)
-        
     except discord.Forbidden:
         embed = create_error_embed("Permission Error", "I don't have permission to kick this user.")
         await ctx.send(embed=embed)
@@ -266,12 +262,12 @@ async def kick_error(ctx, error):
 @bot.command(name='unban')
 @commands.has_permissions(ban_members=True)
 async def unban(ctx, *, username: str):
+    if not ctx.guild.me.guild_permissions.ban_members:
+        embed = create_error_embed("Missing Permissions", "I don't have permission to unban members.")
+        await ctx.send(embed=embed)
+        return
+    
     try:
-        if not ctx.guild.me.guild_permissions.ban_members:
-            embed = create_error_embed("Missing Permissions", "I don't have permission to unban members.")
-            await ctx.send(embed=embed)
-            return
-        
         banned_users = [entry async for entry in ctx.guild.bans()]
         
         member_name = username
@@ -305,7 +301,6 @@ async def unban(ctx, *, username: str):
         else:
             embed = create_error_embed("User Not Found", f"Could not find a banned user matching `{username}`")
             await ctx.send(embed=embed)
-        
     except discord.Forbidden:
         embed = create_error_embed("Permission Error", "I don't have permission to unban users.")
         await ctx.send(embed=embed)
@@ -325,22 +320,22 @@ async def unban_error(ctx, error):
 @bot.command(name='purge')
 @commands.has_permissions(manage_messages=True)
 async def purge(ctx, amount: int):
+    if not ctx.guild.me.guild_permissions.manage_messages:
+        embed = create_error_embed("Missing Permissions", "I don't have permission to delete messages.")
+        await ctx.send(embed=embed)
+        return
+    
+    if amount <= 0:
+        embed = create_error_embed("Invalid Amount", "Please provide a positive number of messages to delete.")
+        await ctx.send(embed=embed)
+        return
+    
+    if amount > 100:
+        embed = create_error_embed("Invalid Amount", "You can only delete up to 100 messages at once.")
+        await ctx.send(embed=embed)
+        return
+    
     try:
-        if not ctx.guild.me.guild_permissions.manage_messages:
-            embed = create_error_embed("Missing Permissions", "I don't have permission to delete messages.")
-            await ctx.send(embed=embed)
-            return
-        
-        if amount <= 0:
-            embed = create_error_embed("Invalid Amount", "Please provide a positive number of messages to delete.")
-            await ctx.send(embed=embed)
-            return
-        
-        if amount > 100:
-            embed = create_error_embed("Invalid Amount", "You can only delete up to 100 messages at once.")
-            await ctx.send(embed=embed)
-            return
-        
         deleted = await ctx.channel.purge(limit=amount + 1)
         
         embed = discord.Embed(
@@ -355,7 +350,6 @@ async def purge(ctx, amount: int):
         
         msg = await ctx.send(embed=embed)
         await msg.delete(delay=5)
-        
     except discord.Forbidden:
         embed = create_error_embed("Permission Error", "I don't have permission to delete messages in this channel.")
         await ctx.send(embed=embed)
@@ -464,24 +458,24 @@ async def ask(ctx, *, question: str):
         await ctx.send(embed=embed)
         return
     
-    try:
-        async with ctx.typing():
-            def get_ai_response():
-                return openai_client.chat.completions.create(
-                    model="gpt-4o",
-                    messages=[
-                        {
-                            "role": "system",
-                            "content": f"You are a helpful assistant answering questions based on the following information:\n\n{knowledge_base}\n\nOnly answer questions based on this information. If the question cannot be answered from this information, politely say you don't have that information in your knowledge base."
-                        },
-                        {
-                            "role": "user",
-                            "content": question
-                        }
-                    ],
-                    max_tokens=500
-                )
-            
+    async with ctx.typing():
+        def get_ai_response():
+            return openai_client.chat.completions.create(
+                model="gpt-4o",
+                messages=[
+                    {
+                        "role": "system",
+                        "content": f"You are a helpful assistant answering questions based on the following information:\n\n{knowledge_base}\n\nOnly answer questions based on this information. If the question cannot be answered from this information, politely say you don't have that information in your knowledge base."
+                    },
+                    {
+                        "role": "user",
+                        "content": question
+                    }
+                ],
+                max_tokens=500
+            )
+        
+        try:
             response = await bot.loop.run_in_executor(None, get_ai_response)
             answer = response.choices[0].message.content
             
@@ -495,13 +489,12 @@ async def ask(ctx, *, question: str):
             embed.set_footer(text=f"Asked by {ctx.author.display_name}", icon_url=ctx.author.display_avatar.url)
             
             await ctx.send(embed=embed)
-    
-    except Exception as e:
-        error_message = "An error occurred while processing your request. Please try again later or contact an administrator."
-        if "authentication" in str(e).lower() or "api key" in str(e).lower():
-            error_message = "The OpenAI API key is invalid or missing. Please contact an administrator."
-        embed = create_error_embed("AI Error", error_message)
-        await ctx.send(embed=embed)
+        except Exception as e:
+            error_message = f"Error: {str(e)[:100]}"
+            if "authentication" in str(e).lower() or "api key" in str(e).lower():
+                error_message = "The OpenAI API key is invalid or missing."
+            embed = create_error_embed("AI Error", error_message)
+            await ctx.send(embed=embed)
 
 @ask.error
 async def ask_error(ctx, error):
