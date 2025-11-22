@@ -16,12 +16,29 @@ All commands use the `?` prefix and return rich embed messages:
 - **?purge amount** - Delete a specified number of messages (1-100)
 
 ### AI Commands
-AI-powered question answering based on custom knowledge:
+AI-powered auto-reply in a designated channel:
 
 - **?setknowledge <text>** - (Admin only) Set the knowledge base text that the AI will use to answer questions
 - **?addknowledge <text>** - (Admin only) Add/append text to the existing knowledge base
 - **?clearknowledge** - (Admin only) Clear the entire knowledge base
-- **?ask <question>** - Ask the AI a question, and it will answer based on the knowledge base
+- **?setaichannel #channel** - (Admin only) Set the channel where the AI automatically replies to all messages
+
+### How AI Works
+In the designated AI channel:
+- The bot listens to every message
+- If the answer is in the knowledge base, it replies with a plain text message
+- If the answer is not in the knowledge base, the bot stays silent
+- Replies use pure text (no embeds) and reply directly to the message sender
+
+## Usage Example
+```
+?setknowledge Our server is about gaming. We host tournaments every Friday at 8 PM EST. Main games are Valorant and League of Legends.
+?setaichannel #questions
+[In #questions channel, someone asks: "When are tournaments?"]
+[Bot replies: "Tournaments are hosted every Friday at 8 PM EST."]
+[Someone asks: "What's the server address?"]
+[Bot stays silent because that's not in the knowledge base]
+```
 
 ### Embed Features
 Each command returns a detailed embed showing:
@@ -134,11 +151,17 @@ The bot needs these Discord permissions to function:
 ```
 
 ## Recent Changes
+- **2024-11-22 (Latest)**: Complete AI system redesign
+  - Removed ?ask command - replaced with auto-reply in specific channel
+  - Added ?setaichannel command to designate AI response channel
+  - Bot now listens to ALL messages in designated channel and auto-replies
+  - Replies with plain text only (no embeds)
+  - Only replies if answer found in knowledge base (silent otherwise)
+  - Fixed all duplicate embed issues
+  - Cleaned up on_message handler to prevent conflicts
 - **2024-11-22**: Switched to Google Gemini for permanently free AI
   - Replaced OpenAI with Google Gemini API (permanently free, no credit card required)
   - Updated all AI commands to use google-genai library
-  - Fixed duplicate embed issue (only one response per command now)
-  - Improved error handling for better error messages
 - **2024-11-21**: Initial bot creation with all core moderation features
   - Implemented timeout, untimeout, ban, kick, unban, and purge commands
   - Added comprehensive error handling and permission checks

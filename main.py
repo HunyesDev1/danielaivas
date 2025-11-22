@@ -15,12 +15,43 @@ gemini_api_key = os.environ.get("GEMINI_API_KEY")
 gemini_client = genai.Client(api_key=gemini_api_key) if gemini_api_key else None
 
 knowledge_base = ""
+ai_channel_id = None
 
 @bot.event
 async def on_ready():
     if bot.user:
         print(f'Bot is ready! Logged in as {bot.user.name} (ID: {bot.user.id})')
         print('------')
+
+@bot.event
+async def on_message(message):
+    global ai_channel_id, knowledge_base
+    
+    if message.author == bot.user:
+        return
+    
+    if ai_channel_id and message.channel.id == ai_channel_id and knowledge_base:
+        if message.content.startswith('?'):
+            await bot.process_commands(message)
+            return
+        
+        async with message.channel.typing():
+            def get_ai_response():
+                return gemini_client.models.generate_content(
+                    model="gemini-2.5-flash",
+                    contents=f"You are a helpful assistant. Answer questions based on this information:\n\n{knowledge_base}\n\nIf the user's question cannot be answered from this information, respond with 'I don't have that information.'\n\nUser question: {message.content}"
+                )
+            
+            try:
+                response = await bot.loop.run_in_executor(None, get_ai_response)
+                answer = response.text
+                
+                if "i don't have that information" not in answer.lower():
+                    await message.reply(answer, mention_author=False)
+            except Exception as e:
+                pass
+    else:
+        await bot.process_commands(message)
 
 def create_error_embed(title: str, description: str) -> discord.Embed:
     embed = discord.Embed(
@@ -392,7 +423,7 @@ async def setknowledge_error(ctx, error):
         embed = create_error_embed("Missing Permissions", "Only administrators can update the knowledge base.")
         await ctx.send(embed=embed)
     elif isinstance(error, commands.MissingRequiredArgument):
-        embed = create_error_embed("Missing Arguments", "Usage: `?setknowledge <text>`\nExample: `?setknowledge Our server is about gaming and we have weekly tournaments.`")
+        embed = create_error_embed("Missing Arguments", "Usage: `?setknowledge <text>`")
         await ctx.send(embed=embed)
 
 @bot.command(name='addknowledge')
@@ -419,7 +450,7 @@ async def addknowledge_error(ctx, error):
         embed = create_error_embed("Missing Permissions", "Only administrators can add to the knowledge base.")
         await ctx.send(embed=embed)
     elif isinstance(error, commands.MissingRequiredArgument):
-        embed = create_error_embed("Missing Arguments", "Usage: `?addknowledge <text>`\nExample: `?addknowledge We also play Counter-Strike 2.`")
+        embed = create_error_embed("Missing Arguments", "Usage: `?addknowledge <text>`")
         await ctx.send(embed=embed)
 
 @bot.command(name='clearknowledge')
@@ -444,50 +475,33 @@ async def clearknowledge_error(ctx, error):
         embed = create_error_embed("Missing Permissions", "Only administrators can clear the knowledge base.")
         await ctx.send(embed=embed)
 
-@bot.command(name='ask')
-async def ask(ctx, *, question: str):
-    global knowledge_base
+@bot.command(name='setaichannel')
+@commands.has_permissions(administrator=True)
+async def setaichannel(ctx, channel: discord.TextChannel):
+    global ai_channel_id
+    ai_channel_id = channel.id
     
-    if not gemini_client:
-        embed = create_error_embed("AI Not Configured", "The Gemini API key hasn't been configured. Please contact an administrator to set up the GEMINI_API_KEY in Replit Secrets.")
-        await ctx.send(embed=embed)
-        return
+    embed = discord.Embed(
+        title="✅ AI Channel Set",
+        description=f"The AI will now reply to all messages in {channel.mention}.",
+        color=discord.Color.green(),
+        timestamp=discord.utils.utcnow()
+    )
+    embed.add_field(name="Set by", value=ctx.author.mention, inline=False)
+    embed.add_field(name="Channel", value=channel.mention, inline=False)
     
-    if not knowledge_base:
-        embed = create_error_embed("No Knowledge Base", "The knowledge base hasn't been set yet. An administrator needs to use `?setknowledge <text>` first.")
-        await ctx.send(embed=embed)
-        return
-    
-    async with ctx.typing():
-        def get_ai_response():
-            return gemini_client.models.generate_content(
-                model="gemini-2.5-flash",
-                contents=f"You are a helpful assistant answering questions based on the following information:\n\n{knowledge_base}\n\nOnly answer questions based on this information. If the question cannot be answered from this information, politely say you don't have that information in your knowledge base.\n\nQuestion: {question}"
-            )
-        
-        try:
-            response = await bot.loop.run_in_executor(None, get_ai_response)
-            answer = response.text
-            
-            embed = discord.Embed(
-                title="🤖 AI Answer",
-                color=discord.Color.blue(),
-                timestamp=discord.utils.utcnow()
-            )
-            embed.add_field(name="Question", value=question, inline=False)
-            embed.add_field(name="Answer", value=answer, inline=False)
-            embed.set_footer(text=f"Asked by {ctx.author.display_name}", icon_url=ctx.author.display_avatar.url)
-            
-            await ctx.send(embed=embed)
-        except Exception as e:
-            error_message = f"Error: {str(e)[:100]}"
-            embed = create_error_embed("AI Error", error_message)
-            await ctx.send(embed=embed)
+    await ctx.send(embed=embed)
 
-@ask.error
-async def ask_error(ctx, error):
-    if isinstance(error, commands.MissingRequiredArgument):
-        embed = create_error_embed("Missing Arguments", "Usage: `?ask <your question>`\nExample: `?ask What are the server rules?`")
+@setaichannel.error
+async def setaichannel_error(ctx, error):
+    if isinstance(error, commands.MissingPermissions):
+        embed = create_error_embed("Missing Permissions", "Only administrators can set the AI channel.")
+        await ctx.send(embed=embed)
+    elif isinstance(error, commands.MissingRequiredArgument):
+        embed = create_error_embed("Missing Arguments", "Usage: `?setaichannel #channel`")
+        await ctx.send(embed=embed)
+    elif isinstance(error, commands.BadArgument):
+        embed = create_error_embed("Invalid Arguments", "Please mention a valid channel.")
         await ctx.send(embed=embed)
 
 if __name__ == "__main__":
