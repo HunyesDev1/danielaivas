@@ -3,7 +3,7 @@ import discord
 from discord.ext import commands
 from datetime import timedelta
 from typing import Optional, Union
-from openai import AsyncOpenAI
+from openai import OpenAI
 
 intents = discord.Intents.default()
 intents.members = True
@@ -12,7 +12,7 @@ intents.message_content = True
 bot = commands.Bot(command_prefix='?', intents=intents)
 
 openai_api_key = os.environ.get("OPENAI_API_KEY")
-openai_client = AsyncOpenAI(api_key=openai_api_key) if openai_api_key else None
+openai_client = OpenAI(api_key=openai_api_key) if openai_api_key else None
 
 knowledge_base = ""
 
@@ -466,21 +466,23 @@ async def ask(ctx, *, question: str):
     
     try:
         async with ctx.typing():
-            response = await openai_client.chat.completions.create(
-                model="gpt-4o",
-                messages=[
-                    {
-                        "role": "system",
-                        "content": f"You are a helpful assistant answering questions based on the following information:\n\n{knowledge_base}\n\nOnly answer questions based on this information. If the question cannot be answered from this information, politely say you don't have that information in your knowledge base."
-                    },
-                    {
-                        "role": "user",
-                        "content": question
-                    }
-                ],
-                max_tokens=500
-            )
+            def get_ai_response():
+                return openai_client.chat.completions.create(
+                    model="gpt-4o",
+                    messages=[
+                        {
+                            "role": "system",
+                            "content": f"You are a helpful assistant answering questions based on the following information:\n\n{knowledge_base}\n\nOnly answer questions based on this information. If the question cannot be answered from this information, politely say you don't have that information in your knowledge base."
+                        },
+                        {
+                            "role": "user",
+                            "content": question
+                        }
+                    ],
+                    max_tokens=500
+                )
             
+            response = await bot.loop.run_in_executor(None, get_ai_response)
             answer = response.choices[0].message.content
             
             embed = discord.Embed(
