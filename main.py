@@ -21,11 +21,21 @@ knowledge_base = ""
 ai_channel_id = None
 report_channel_id = None
 general_channel_id = None
+greeted_users = {}
 
 DOWNLOAD_LINK = "https://www.meta.com/en-gb/experiences/monkey-buddys/5282789891825317/?srsltid=AfmBOortkDhAGp6DnzSazrAy9dxur1UNIwgFlcUS0v_IWoNTS8cvwjgf"
+DANIEL_GREETING = (
+    "Hello! I'm **Daniel the AI** 👋\n\n"
+    "I'm here to help you with any issues you have with **Monkey Buddys**. "
+    "Feel free to ask me about:\n"
+    "• How to download or install the game\n"
+    "• Technical issues or bugs\n"
+    "• Gameplay questions and guides\n\n"
+    "Just ask away, and I'll do my best to help! 🎮"
+)
 
 def load_data():
-    global knowledge_base, ai_channel_id, report_channel_id, general_channel_id
+    global knowledge_base, ai_channel_id, report_channel_id, general_channel_id, greeted_users
     if os.path.exists(DATA_FILE):
         try:
             with open(DATA_FILE, 'r') as f:
@@ -34,8 +44,9 @@ def load_data():
                 ai_channel_id = data.get("ai_channel_id", None)
                 report_channel_id = data.get("report_channel_id", None)
                 general_channel_id = data.get("general_channel_id", None)
+                greeted_users = data.get("greeted_users", {})
         except:
-            pass
+            greeted_users = {}
 
 def save_data():
     with open(DATA_FILE, 'w') as f:
@@ -43,7 +54,8 @@ def save_data():
             "knowledge_base": knowledge_base,
             "ai_channel_id": ai_channel_id,
             "report_channel_id": report_channel_id,
-            "general_channel_id": general_channel_id
+            "general_channel_id": general_channel_id,
+            "greeted_users": greeted_users
         }, f)
 
 @bot.event
@@ -61,10 +73,33 @@ async def on_ready():
 
 @bot.event
 async def on_message(message):
-    global ai_channel_id, knowledge_base, report_channel_id, general_channel_id
+    global ai_channel_id, knowledge_base, report_channel_id, general_channel_id, greeted_users
     
     if message.author == bot.user:
         return
+    
+    if ai_channel_id and message.channel.id == ai_channel_id:
+        server_id = str(message.guild.id)
+        user_id = str(message.author.id)
+        
+        if server_id not in greeted_users:
+            greeted_users[server_id] = []
+        
+        if user_id not in greeted_users[server_id]:
+            greeted_users[server_id].append(user_id)
+            save_data()
+            
+            greeting_embed = discord.Embed(
+                title="Welcome! 👋",
+                description=DANIEL_GREETING,
+                color=discord.Color.blue(),
+                timestamp=discord.utils.utcnow()
+            )
+            greeting_embed.set_footer(text="I'm here to help!")
+            try:
+                await message.reply(embed=greeting_embed, mention_author=False)
+            except Exception as e:
+                print(f"Error sending greeting: {e}")
     
     if ai_channel_id and message.channel.id == ai_channel_id and knowledge_base:
         async with message.channel.typing():
