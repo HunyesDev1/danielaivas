@@ -100,6 +100,7 @@ async def on_message(message):
                 await message.reply(embed=greeting_embed, mention_author=False)
             except Exception as e:
                 print(f"Error sending greeting: {e}")
+            return
     
     if ai_channel_id and message.channel.id == ai_channel_id and knowledge_base:
         async with message.channel.typing():
