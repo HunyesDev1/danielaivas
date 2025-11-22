@@ -40,11 +40,11 @@ async def on_message(message):
     if message.author == bot.user:
         return
     
+    if message.content.startswith('?'):
+        await bot.process_commands(message)
+        return
+    
     if ai_channel_id and message.channel.id == ai_channel_id and knowledge_base:
-        if message.content.startswith('?'):
-            await bot.process_commands(message)
-            return
-        
         async with message.channel.typing():
             def get_ai_response():
                 return gemini_client.models.generate_content(
@@ -60,8 +60,6 @@ async def on_message(message):
                     await message.reply(answer, mention_author=False)
             except Exception as e:
                 pass
-    else:
-        await bot.process_commands(message)
 
 def create_error_embed(title: str, description: str) -> discord.Embed:
     embed = discord.Embed(
