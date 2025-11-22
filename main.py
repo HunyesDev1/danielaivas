@@ -1,5 +1,6 @@
 import os
 import json
+import re
 import discord
 from discord.ext import commands
 from discord import app_commands
@@ -21,6 +22,7 @@ knowledge_base = ""
 ai_channel_id = None
 report_channel_id = None
 general_channel_id = None
+ticket_channel_id = None
 greeted_users = {}
 
 DOWNLOAD_LINK = "https://www.meta.com/en-gb/experiences/monkey-buddys/5282789891825317/?srsltid=AfmBOortkDhAGp6DnzSazrAy9dxur1UNIwgFlcUS0v_IWoNTS8cvwjgf"
@@ -35,7 +37,7 @@ DANIEL_GREETING = (
 )
 
 def load_data():
-    global knowledge_base, ai_channel_id, report_channel_id, general_channel_id, greeted_users
+    global knowledge_base, ai_channel_id, report_channel_id, general_channel_id, ticket_channel_id, greeted_users
     if os.path.exists(DATA_FILE):
         try:
             with open(DATA_FILE, 'r') as f:
@@ -44,6 +46,7 @@ def load_data():
                 ai_channel_id = data.get("ai_channel_id", None)
                 report_channel_id = data.get("report_channel_id", None)
                 general_channel_id = data.get("general_channel_id", None)
+                ticket_channel_id = data.get("ticket_channel_id", None)
                 greeted_users = data.get("greeted_users", {})
         except:
             greeted_users = {}
@@ -55,8 +58,14 @@ def save_data():
             "ai_channel_id": ai_channel_id,
             "report_channel_id": report_channel_id,
             "general_channel_id": general_channel_id,
+            "ticket_channel_id": ticket_channel_id,
             "greeted_users": greeted_users
         }, f)
+
+def has_links(text):
+    """Check if text contains URLs"""
+    url_pattern = r'http[s]?://(?:[a-zA-Z]|[0-9]|[$-_@.&+]|[!*\\(\\),]|(?:%[0-9a-fA-F][0-9a-fA-F]))+'
+    return bool(re.search(url_pattern, text))
 
 @bot.event
 async def on_ready():
