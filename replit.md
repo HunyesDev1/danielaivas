@@ -58,8 +58,8 @@ Comprehensive error handling for:
 2. Add these secrets:
    - Key: `DISCORD_TOKEN`
      Value: Your Discord bot token from step 1
-   - Key: `OPENAI_API_KEY`
-     Value: Your OpenAI API key from https://platform.openai.com/api-keys
+   - Key: `GEMINI_API_KEY`
+     Value: Your free Google Gemini API key from https://aistudio.google.com/apikey (no credit card required, completely free)
 
 ### 3. Invite Bot to Server
 Generate an invite link with these permissions:
@@ -85,7 +85,7 @@ Bot is ready! Logged in as <BotName> (ID: <BotID>)
 ### Dependencies
 - Python 3.11
 - discord.py 2.6.4
-- openai 2.8.1
+- google-genai 1.52.0 (Google's Gemini API client)
 - Built-in Python modules: os, datetime, typing
 
 ### Configuration
@@ -134,6 +134,11 @@ The bot needs these Discord permissions to function:
 ```
 
 ## Recent Changes
+- **2024-11-22**: Switched to Google Gemini for permanently free AI
+  - Replaced OpenAI with Google Gemini API (permanently free, no credit card required)
+  - Updated all AI commands to use google-genai library
+  - Fixed duplicate embed issue (only one response per command now)
+  - Improved error handling for better error messages
 - **2024-11-21**: Initial bot creation with all core moderation features
   - Implemented timeout, untimeout, ban, kick, unban, and purge commands
   - Added comprehensive error handling and permission checks
