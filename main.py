@@ -3,8 +3,7 @@ import json
 import discord
 from discord.ext import commands
 from discord import app_commands
-from datetime import timedelta
-from typing import Optional, Union
+from typing import Optional
 from google import genai
 
 DATA_FILE = "bot_data.json"
@@ -21,6 +20,8 @@ gemini_client = genai.Client(api_key=gemini_api_key) if gemini_api_key else None
 knowledge_base = ""
 ai_channel_id = None
 report_channel_id = None
+
+DOWNLOAD_LINK = "https://www.meta.com/en-gb/experiences/monkey-buddys/5282789891825317/?srsltid=AfmBOortkDhAGp6DnzSazrAy9dxur1UNIwgFlcUS0v_IWoNTS8cvwjgf"
 
 def load_data():
     global knowledge_base, ai_channel_id, report_channel_id
@@ -55,6 +56,23 @@ async def on_ready():
         print(f'Bot is ready! Logged in as {bot.user.name} (ID: {bot.user.id})')
         print('------')
 
+def is_support_question(question: str) -> bool:
+    """Check if question is related to Monkey Buddys support"""
+    support_keywords = [
+        "monkey buddys", "download", "how to", "where", "what", "when", "gameplay",
+        "game", "feature", "item", "menu", "account", "friend", "lobby", "mode",
+        "earn", "money", "job", "map", "cabin", "mall", "instruction", "tutorial",
+        "problem", "issue", "help", "can", "do", "get", "access", "play", "join"
+    ]
+    question_lower = question.lower()
+    return any(keyword in question_lower for keyword in support_keywords)
+
+def is_download_question(question: str) -> bool:
+    """Check if question is specifically about downloading"""
+    download_keywords = ["download", "where to download", "how to download", "get", "install"]
+    question_lower = question.lower()
+    return any(keyword in question_lower for keyword in download_keywords)
+
 @bot.event
 async def on_message(message):
     global ai_channel_id, knowledge_base, report_channel_id
@@ -63,6 +81,33 @@ async def on_message(message):
         return
     
     if ai_channel_id and message.channel.id == ai_channel_id and knowledge_base:
+        # Check if it's a download question
+        if is_download_question(message.content):
+            embed = discord.Embed(
+                title="📥 Download Monkey Buddys",
+                description="You can download Monkey Buddys using one of these methods:",
+                color=discord.Color.green(),
+                timestamp=discord.utils.utcnow()
+            )
+            embed.add_field(
+                name="Option 1: Direct Link",
+                value=f"[Click here to download]({DOWNLOAD_LINK})",
+                inline=False
+            )
+            embed.add_field(
+                name="Option 2: App Lab",
+                value="Search for **Monkey Buddys** on Meta App Lab (VR)",
+                inline=False
+            )
+            embed.set_footer(text=f"Question from {message.author.display_name}", icon_url=message.author.display_avatar.url)
+            await message.reply(embed=embed, mention_author=False)
+            return
+        
+        # Check if it's a support-related question
+        if not is_support_question(message.content):
+            # Off-topic, don't reply
+            return
+        
         async with message.channel.typing():
             def get_ai_response():
                 try:
@@ -76,7 +121,7 @@ async def on_message(message):
             
             try:
                 if not gemini_client:
-                    await message.reply("⚠️ AI is not configured. Please set up the GEMINI_API_KEY.", mention_author=False)
+                    await message.reply("⚠️ AI is not configured.", mention_author=False)
                     return
                 
                 response = await bot.loop.run_in_executor(None, get_ai_response)
@@ -87,7 +132,21 @@ async def on_message(message):
                 answer = response.text
                 
                 if "NOT_IN_KB" in answer:
-                    await message.reply("Not according to my knowledge, no. 🤷", mention_author=False)
+                    # Create a contextual response
+                    question_lower = message.content.lower()
+                    
+                    if any(word in question_lower for word in ["download", "get", "install"]):
+                        response_text = "I don't have specific details about that. Try searching for **Monkey Buddys** on Meta App Lab or visit the download page!"
+                    elif any(word in question_lower for word in ["how", "do", "tutorial", "guide"]):
+                        response_text = "I don't have information about that. Try checking the in-game tutorial or settings!"
+                    elif any(word in question_lower for word in ["price", "cost", "money", "buy"]):
+                        response_text = "I don't have that pricing information. Check the shop or your account settings!"
+                    elif any(word in question_lower for word in ["account", "username", "profile"]):
+                        response_text = "I don't have details about that. Check your Meta account settings!"
+                    else:
+                        response_text = "I'm not sure about that one! 🤔 Feel free to ask something else or check the in-game menus."
+                    
+                    await message.reply(response_text, mention_author=False)
                     
                     if report_channel_id:
                         try:
@@ -122,280 +181,10 @@ async def on_message(message):
             except Exception as e:
                 print(f"Error in AI response: {e}")
                 await message.reply(f"❌ Error generating response: {str(e)}", mention_author=False)
-
-def create_error_embed(title: str, description: str) -> discord.Embed:
-    embed = discord.Embed(
-        title=f"❌ {title}",
-        description=description,
-        color=discord.Color.red()
-    )
-    return embed
-
-def create_success_embed(action: str, moderator: discord.Member, target: Union[discord.User, discord.Member], reason: Optional[str] = None, duration: Optional[str] = None) -> discord.Embed:
-    embed = discord.Embed(
-        title=f"✅ {action}",
-        color=discord.Color.green(),
-        timestamp=discord.utils.utcnow()
-    )
-    embed.add_field(name="Moderator", value=moderator.mention, inline=True)
-    embed.add_field(name="Target", value=target.mention if isinstance(target, discord.Member) else str(target), inline=True)
-    
-    if duration:
-        embed.add_field(name="Duration", value=duration, inline=True)
-    
-    if reason:
-        embed.add_field(name="Reason", value=reason, inline=False)
     else:
-        embed.add_field(name="Reason", value="No reason provided", inline=False)
-    
-    return embed
+        await bot.process_commands(message)
 
-@bot.tree.command(name="timeout", description="Timeout a member")
-@app_commands.checks.has_permissions(moderate_members=True)
-async def timeout_slash(interaction: discord.Interaction, member: discord.Member, minutes: int, reason: Optional[str] = None):
-    if not interaction.guild.me.guild_permissions.moderate_members:
-        embed = create_error_embed("Missing Permissions", "I don't have permission to timeout members.")
-        await interaction.response.send_message(embed=embed)
-        return
-    
-    if member == interaction.user:
-        embed = create_error_embed("Invalid Target", "You cannot timeout yourself.")
-        await interaction.response.send_message(embed=embed)
-        return
-    
-    if member == interaction.guild.owner:
-        embed = create_error_embed("Invalid Target", "You cannot timeout the server owner.")
-        await interaction.response.send_message(embed=embed)
-        return
-    
-    if member.top_role >= interaction.user.top_role and interaction.user != interaction.guild.owner:
-        embed = create_error_embed("Invalid Target", "You cannot timeout someone with a higher or equal role.")
-        await interaction.response.send_message(embed=embed)
-        return
-    
-    if member.top_role >= interaction.guild.me.top_role:
-        embed = create_error_embed("Invalid Target", "I cannot timeout someone with a higher or equal role than me.")
-        await interaction.response.send_message(embed=embed)
-        return
-    
-    if minutes <= 0:
-        embed = create_error_embed("Invalid Duration", "Timeout duration must be greater than 0 minutes.")
-        await interaction.response.send_message(embed=embed)
-        return
-    
-    if minutes > 40320:
-        embed = create_error_embed("Invalid Duration", "Timeout duration cannot exceed 28 days (40320 minutes).")
-        await interaction.response.send_message(embed=embed)
-        return
-    
-    try:
-        duration = timedelta(minutes=minutes)
-        await member.timeout(duration, reason=reason)
-        
-        duration_text = f"{minutes} minute{'s' if minutes != 1 else ''}"
-        embed = create_success_embed("User Timed Out", interaction.user, member, reason, duration_text)
-        await interaction.response.send_message(embed=embed)
-    except discord.Forbidden:
-        embed = create_error_embed("Permission Error", "I don't have permission to timeout this user.")
-        await interaction.response.send_message(embed=embed)
-    except Exception as e:
-        embed = create_error_embed("Error", f"An error occurred: {str(e)}")
-        await interaction.response.send_message(embed=embed)
-
-@bot.tree.command(name="untimeout", description="Remove timeout from a member")
-@app_commands.checks.has_permissions(moderate_members=True)
-async def untimeout_slash(interaction: discord.Interaction, member: discord.Member):
-    if not interaction.guild.me.guild_permissions.moderate_members:
-        embed = create_error_embed("Missing Permissions", "I don't have permission to remove timeouts.")
-        await interaction.response.send_message(embed=embed)
-        return
-    
-    if member.timed_out_until is None:
-        embed = create_error_embed("Not Timed Out", "This user is not currently timed out.")
-        await interaction.response.send_message(embed=embed)
-        return
-    
-    try:
-        await member.timeout(None)
-        
-        embed = create_success_embed("Timeout Removed", interaction.user, member, "Timeout removed")
-        await interaction.response.send_message(embed=embed)
-    except discord.Forbidden:
-        embed = create_error_embed("Permission Error", "I don't have permission to remove timeout from this user.")
-        await interaction.response.send_message(embed=embed)
-    except Exception as e:
-        embed = create_error_embed("Error", f"An error occurred: {str(e)}")
-        await interaction.response.send_message(embed=embed)
-
-@bot.tree.command(name="ban", description="Ban a member")
-@app_commands.checks.has_permissions(ban_members=True)
-async def ban_slash(interaction: discord.Interaction, member: discord.Member, reason: Optional[str] = None):
-    if not interaction.guild.me.guild_permissions.ban_members:
-        embed = create_error_embed("Missing Permissions", "I don't have permission to ban members.")
-        await interaction.response.send_message(embed=embed)
-        return
-    
-    if member == interaction.user:
-        embed = create_error_embed("Invalid Target", "You cannot ban yourself.")
-        await interaction.response.send_message(embed=embed)
-        return
-    
-    if member == interaction.guild.owner:
-        embed = create_error_embed("Invalid Target", "You cannot ban the server owner.")
-        await interaction.response.send_message(embed=embed)
-        return
-    
-    if member.top_role >= interaction.user.top_role and interaction.user != interaction.guild.owner:
-        embed = create_error_embed("Invalid Target", "You cannot ban someone with a higher or equal role.")
-        await interaction.response.send_message(embed=embed)
-        return
-    
-    if member.top_role >= interaction.guild.me.top_role:
-        embed = create_error_embed("Invalid Target", "I cannot ban someone with a higher or equal role than me.")
-        await interaction.response.send_message(embed=embed)
-        return
-    
-    try:
-        await member.ban(reason=reason)
-        
-        embed = create_success_embed("User Banned", interaction.user, member, reason)
-        embed.color = discord.Color.red()
-        await interaction.response.send_message(embed=embed)
-    except discord.Forbidden:
-        embed = create_error_embed("Permission Error", "I don't have permission to ban this user.")
-        await interaction.response.send_message(embed=embed)
-    except Exception as e:
-        embed = create_error_embed("Error", f"An error occurred: {str(e)}")
-        await interaction.response.send_message(embed=embed)
-
-@bot.tree.command(name="kick", description="Kick a member")
-@app_commands.checks.has_permissions(kick_members=True)
-async def kick_slash(interaction: discord.Interaction, member: discord.Member, reason: Optional[str] = None):
-    if not interaction.guild.me.guild_permissions.kick_members:
-        embed = create_error_embed("Missing Permissions", "I don't have permission to kick members.")
-        await interaction.response.send_message(embed=embed)
-        return
-    
-    if member == interaction.user:
-        embed = create_error_embed("Invalid Target", "You cannot kick yourself.")
-        await interaction.response.send_message(embed=embed)
-        return
-    
-    if member == interaction.guild.owner:
-        embed = create_error_embed("Invalid Target", "You cannot kick the server owner.")
-        await interaction.response.send_message(embed=embed)
-        return
-    
-    if member.top_role >= interaction.user.top_role and interaction.user != interaction.guild.owner:
-        embed = create_error_embed("Invalid Target", "You cannot kick someone with a higher or equal role.")
-        await interaction.response.send_message(embed=embed)
-        return
-    
-    if member.top_role >= interaction.guild.me.top_role:
-        embed = create_error_embed("Invalid Target", "I cannot kick someone with a higher or equal role than me.")
-        await interaction.response.send_message(embed=embed)
-        return
-    
-    try:
-        await member.kick(reason=reason)
-        
-        embed = create_success_embed("User Kicked", interaction.user, member, reason)
-        embed.color = discord.Color.orange()
-        await interaction.response.send_message(embed=embed)
-    except discord.Forbidden:
-        embed = create_error_embed("Permission Error", "I don't have permission to kick this user.")
-        await interaction.response.send_message(embed=embed)
-    except Exception as e:
-        embed = create_error_embed("Error", f"An error occurred: {str(e)}")
-        await interaction.response.send_message(embed=embed)
-
-@bot.tree.command(name="unban", description="Unban a user")
-@app_commands.checks.has_permissions(ban_members=True)
-async def unban_slash(interaction: discord.Interaction, username: str):
-    if not interaction.guild.me.guild_permissions.ban_members:
-        embed = create_error_embed("Missing Permissions", "I don't have permission to unban members.")
-        await interaction.response.send_message(embed=embed)
-        return
-    
-    try:
-        banned_users = [entry async for entry in interaction.guild.bans()]
-        
-        member_name = username
-        member_discriminator = None
-        
-        if '#' in username:
-            member_name, member_discriminator = username.split('#')
-        
-        unbanned = False
-        target_user = None
-        
-        for ban_entry in banned_users:
-            user = ban_entry.user
-            
-            if member_discriminator:
-                if user.name == member_name and user.discriminator == member_discriminator:
-                    await interaction.guild.unban(user)
-                    target_user = user
-                    unbanned = True
-                    break
-            else:
-                if user.name == member_name or str(user) == username:
-                    await interaction.guild.unban(user)
-                    target_user = user
-                    unbanned = True
-                    break
-        
-        if unbanned and target_user:
-            embed = create_success_embed("User Unbanned", interaction.user, target_user, "Ban removed")
-            await interaction.response.send_message(embed=embed)
-        else:
-            embed = create_error_embed("User Not Found", f"Could not find a banned user matching `{username}`")
-            await interaction.response.send_message(embed=embed)
-    except discord.Forbidden:
-        embed = create_error_embed("Permission Error", "I don't have permission to unban users.")
-        await interaction.response.send_message(embed=embed)
-    except Exception as e:
-        embed = create_error_embed("Error", f"An error occurred: {str(e)}")
-        await interaction.response.send_message(embed=embed)
-
-@bot.tree.command(name="purge", description="Delete messages")
-@app_commands.checks.has_permissions(manage_messages=True)
-async def purge_slash(interaction: discord.Interaction, amount: int):
-    if not interaction.guild.me.guild_permissions.manage_messages:
-        embed = create_error_embed("Missing Permissions", "I don't have permission to delete messages.")
-        await interaction.response.send_message(embed=embed)
-        return
-    
-    if amount <= 0:
-        embed = create_error_embed("Invalid Amount", "Please provide a positive number of messages to delete.")
-        await interaction.response.send_message(embed=embed)
-        return
-    
-    if amount > 100:
-        embed = create_error_embed("Invalid Amount", "You can only delete up to 100 messages at once.")
-        await interaction.response.send_message(embed=embed)
-        return
-    
-    try:
-        deleted = await interaction.channel.purge(limit=amount + 1)
-        
-        embed = discord.Embed(
-            title="✅ Messages Purged",
-            color=discord.Color.green(),
-            timestamp=discord.utils.utcnow()
-        )
-        embed.add_field(name="Moderator", value=interaction.user.mention, inline=True)
-        embed.add_field(name="Target", value=interaction.channel.mention, inline=True)
-        embed.add_field(name="Messages Deleted", value=str(len(deleted) - 1), inline=True)
-        embed.add_field(name="Reason", value="Message cleanup", inline=False)
-        
-        await interaction.response.send_message(embed=embed, delete_after=5)
-    except discord.Forbidden:
-        embed = create_error_embed("Permission Error", "I don't have permission to delete messages in this channel.")
-        await interaction.response.send_message(embed=embed)
-    except Exception as e:
-        embed = create_error_embed("Error", f"An error occurred: {str(e)}")
-        await interaction.response.send_message(embed=embed)
+# ========== SLASH COMMANDS ==========
 
 @bot.tree.command(name="setknowledge", description="Set the AI knowledge base")
 @app_commands.checks.has_permissions(administrator=True)
@@ -544,12 +333,6 @@ async def help_slash(interaction: discord.Interaction):
     )
     
     embed.add_field(
-        name="📋 Moderation Commands",
-        value="`/timeout` - Timeout a member\n`/untimeout` - Remove timeout\n`/ban` - Ban a member\n`/kick` - Kick a member\n`/unban` - Unban a user\n`/purge` - Delete messages",
-        inline=False
-    )
-    
-    embed.add_field(
         name="🧠 AI & Knowledge Base",
         value="`/setknowledge` - Set the knowledge base\n`/addknowledge` - Add to knowledge base\n`/clearknowledge` - Clear knowledge base\n`/viewknowledge` - View full knowledge base",
         inline=False
@@ -557,13 +340,19 @@ async def help_slash(interaction: discord.Interaction):
     
     embed.add_field(
         name="⚙️ Configuration",
-        value="`/setaichannel` - Set AI response channel\n`/setreportchannel` - Set unanswered question report channel\n`/help` - View all commands",
+        value="`/setaichannel` - Set AI response channel\n`/setreportchannel` - Set unanswered question report channel\n`/help` - View all commands\n`/status` - Check bot configuration",
+        inline=False
+    )
+    
+    embed.add_field(
+        name="👥 Utility (Prefix)",
+        value="`?member` - See total member count",
         inline=False
     )
     
     embed.add_field(
         name="💡 How It Works",
-        value="1. Set your knowledge base with `/setknowledge`\n2. Set the AI channel with `/setaichannel`\n3. Optionally set a report channel with `/setreportchannel`\n4. Ask questions in the AI channel!\n\nIf a question isn't answered, the bot replies 'Not according to my knowledge, no.' and reports it.",
+        value="1. Set your knowledge base with `/setknowledge`\n2. Set the AI channel with `/setaichannel`\n3. Optionally set a report channel with `/setreportchannel`\n4. Ask questions in the AI channel!\n\nIf a question is support-related but not in the knowledge base, the bot replies with a helpful message and reports it.",
         inline=False
     )
     
@@ -592,6 +381,192 @@ async def status_slash(interaction: discord.Interaction):
     embed.add_field(name="Bot Status", value="✅ Online", inline=True)
     
     await interaction.response.send_message(embed=embed)
+
+# ========== PREFIX COMMANDS ==========
+
+@bot.command(name="member")
+async def member_command(ctx):
+    """Show total member count"""
+    if ctx.guild:
+        member_count = ctx.guild.member_count
+        embed = discord.Embed(
+            title="👥 Member Count",
+            description=f"Total members in **{ctx.guild.name}**: **{member_count}**",
+            color=discord.Color.blurple(),
+            timestamp=discord.utils.utcnow()
+        )
+        embed.set_thumbnail(url=ctx.guild.icon.url if ctx.guild.icon else None)
+        await ctx.send(embed=embed)
+    else:
+        await ctx.send("❌ This command can only be used in a server.")
+
+@bot.command(name="setknowledge")
+@commands.has_permissions(administrator=True)
+async def setknowledge_prefix(ctx, *, text: str):
+    """Set the AI knowledge base"""
+    global knowledge_base
+    knowledge_base = text
+    save_data()
+    
+    embed = discord.Embed(
+        title="✅ Knowledge Base Set",
+        description=f"Successfully set the AI knowledge base with {len(text)} characters.",
+        color=discord.Color.green(),
+        timestamp=discord.utils.utcnow()
+    )
+    embed.add_field(name="Updated by", value=ctx.author.mention, inline=False)
+    embed.add_field(name="Preview", value=text[:200] + ("..." if len(text) > 200 else ""), inline=False)
+    
+    await ctx.send(embed=embed)
+
+@bot.command(name="addknowledge")
+@commands.has_permissions(administrator=True)
+async def addknowledge_prefix(ctx, *, text: str):
+    """Add to the AI knowledge base"""
+    global knowledge_base
+    knowledge_base += "\n" + text if knowledge_base else text
+    save_data()
+    
+    embed = discord.Embed(
+        title="✅ Knowledge Base Updated",
+        description=f"Successfully added {len(text)} characters to the AI knowledge base.",
+        color=discord.Color.green(),
+        timestamp=discord.utils.utcnow()
+    )
+    embed.add_field(name="Updated by", value=ctx.author.mention, inline=False)
+    embed.add_field(name="Added Text Preview", value=text[:200] + ("..." if len(text) > 200 else ""), inline=False)
+    embed.add_field(name="Total Knowledge Base Size", value=f"{len(knowledge_base)} characters", inline=False)
+    
+    await ctx.send(embed=embed)
+
+@bot.command(name="clearknowledge")
+@commands.has_permissions(administrator=True)
+async def clearknowledge_prefix(ctx):
+    """Clear the AI knowledge base"""
+    global knowledge_base
+    knowledge_base = ""
+    save_data()
+    
+    embed = discord.Embed(
+        title="✅ Knowledge Base Cleared",
+        description="The AI knowledge base has been successfully cleared.",
+        color=discord.Color.green(),
+        timestamp=discord.utils.utcnow()
+    )
+    embed.add_field(name="Cleared by", value=ctx.author.mention, inline=False)
+    
+    await ctx.send(embed=embed)
+
+@bot.command(name="setaichannel")
+@commands.has_permissions(administrator=True)
+async def setaichannel_prefix(ctx, channel: discord.TextChannel):
+    """Set the channel where AI replies to messages"""
+    global ai_channel_id
+    ai_channel_id = channel.id
+    save_data()
+    
+    embed = discord.Embed(
+        title="✅ AI Channel Set",
+        description=f"The AI will now reply to all messages in {channel.mention}.",
+        color=discord.Color.green(),
+        timestamp=discord.utils.utcnow()
+    )
+    embed.add_field(name="Set by", value=ctx.author.mention, inline=False)
+    embed.add_field(name="Channel", value=channel.mention, inline=False)
+    
+    if not knowledge_base:
+        embed.add_field(name="⚠️ Warning", value="Knowledge base is empty! Use `?setknowledge` to add information before testing.", inline=False)
+    
+    await ctx.send(embed=embed)
+
+@bot.command(name="setreportchannel")
+@commands.has_permissions(administrator=True)
+async def setreportchannel_prefix(ctx, channel: discord.TextChannel):
+    """Set the channel where unanswered questions are reported"""
+    global report_channel_id
+    report_channel_id = channel.id
+    save_data()
+    
+    embed = discord.Embed(
+        title="✅ Report Channel Set",
+        description=f"Unanswered questions will now be reported to {channel.mention}.",
+        color=discord.Color.green(),
+        timestamp=discord.utils.utcnow()
+    )
+    embed.add_field(name="Set by", value=ctx.author.mention, inline=False)
+    embed.add_field(name="Channel", value=channel.mention, inline=False)
+    
+    await ctx.send(embed=embed)
+
+@bot.command(name="viewknowledge")
+@commands.has_permissions(administrator=True)
+async def viewknowledge_prefix(ctx):
+    """View the complete AI knowledge base"""
+    if not knowledge_base:
+        embed = discord.Embed(
+            title="📚 Knowledge Base",
+            description="The knowledge base is currently empty.",
+            color=discord.Color.orange(),
+            timestamp=discord.utils.utcnow()
+        )
+        await ctx.send(embed=embed)
+        return
+    
+    if len(knowledge_base) > 4096:
+        embed = discord.Embed(
+            title="📚 Knowledge Base (Part 1)",
+            description=knowledge_base[:4096],
+            color=discord.Color.blue(),
+            timestamp=discord.utils.utcnow()
+        )
+        embed.add_field(name="Total Size", value=f"{len(knowledge_base)} characters", inline=False)
+        await ctx.send(embed=embed)
+        
+        remaining = knowledge_base[4096:]
+        while len(remaining) > 0:
+            chunk = remaining[:4096]
+            remaining = remaining[4096:]
+            embed = discord.Embed(
+                title="📚 Knowledge Base (Continued)",
+                description=chunk,
+                color=discord.Color.blue(),
+                timestamp=discord.utils.utcnow()
+            )
+            await ctx.send(embed=embed)
+    else:
+        embed = discord.Embed(
+            title="📚 Knowledge Base",
+            description=knowledge_base,
+            color=discord.Color.blue(),
+            timestamp=discord.utils.utcnow()
+        )
+        embed.add_field(name="Total Size", value=f"{len(knowledge_base)} characters", inline=False)
+        await ctx.send(embed=embed)
+
+@bot.command(name="status")
+@commands.has_permissions(administrator=True)
+async def status_prefix(ctx):
+    """View bot configuration status"""
+    embed = discord.Embed(
+        title="🔧 Bot Status",
+        description="Current configuration",
+        color=discord.Color.green(),
+        timestamp=discord.utils.utcnow()
+    )
+    
+    kb_status = "✅ Set" if knowledge_base else "❌ Not Set"
+    ai_channel_status = f"✅ {bot.get_channel(ai_channel_id).mention}" if ai_channel_id and bot.get_channel(ai_channel_id) else "❌ Not Set"
+    report_channel_status = f"✅ {bot.get_channel(report_channel_id).mention}" if report_channel_id and bot.get_channel(report_channel_id) else "❌ Not Set"
+    gemini_status = "✅ Active" if gemini_client else "❌ Not Configured"
+    
+    embed.add_field(name="Knowledge Base", value=kb_status, inline=True)
+    embed.add_field(name="Knowledge Base Size", value=f"{len(knowledge_base)} characters" if knowledge_base else "Empty", inline=True)
+    embed.add_field(name="AI Channel", value=ai_channel_status, inline=True)
+    embed.add_field(name="Report Channel", value=report_channel_status, inline=True)
+    embed.add_field(name="Gemini API", value=gemini_status, inline=True)
+    embed.add_field(name="Bot Status", value="✅ Online", inline=True)
+    
+    await ctx.send(embed=embed)
 
 if __name__ == "__main__":
     try:
