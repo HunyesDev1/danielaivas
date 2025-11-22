@@ -3,7 +3,7 @@ import discord
 from discord.ext import commands
 from datetime import timedelta
 from typing import Optional, Union
-from openai import OpenAI
+from google import genai
 
 intents = discord.Intents.default()
 intents.members = True
@@ -11,8 +11,8 @@ intents.message_content = True
 
 bot = commands.Bot(command_prefix='?', intents=intents)
 
-openai_api_key = os.environ.get("OPENAI_API_KEY")
-openai_client = OpenAI(api_key=openai_api_key) if openai_api_key else None
+gemini_api_key = os.environ.get("GEMINI_API_KEY")
+gemini_client = genai.Client(api_key=gemini_api_key) if gemini_api_key else None
 
 knowledge_base = ""
 
@@ -448,8 +448,8 @@ async def clearknowledge_error(ctx, error):
 async def ask(ctx, *, question: str):
     global knowledge_base
     
-    if not openai_client:
-        embed = create_error_embed("AI Not Configured", "The OpenAI API key hasn't been configured. Please contact an administrator to set up the OPENAI_API_KEY in Replit Secrets.")
+    if not gemini_client:
+        embed = create_error_embed("AI Not Configured", "The Gemini API key hasn't been configured. Please contact an administrator to set up the GEMINI_API_KEY in Replit Secrets.")
         await ctx.send(embed=embed)
         return
     
@@ -460,24 +460,14 @@ async def ask(ctx, *, question: str):
     
     async with ctx.typing():
         def get_ai_response():
-            return openai_client.chat.completions.create(
-                model="gpt-4o",
-                messages=[
-                    {
-                        "role": "system",
-                        "content": f"You are a helpful assistant answering questions based on the following information:\n\n{knowledge_base}\n\nOnly answer questions based on this information. If the question cannot be answered from this information, politely say you don't have that information in your knowledge base."
-                    },
-                    {
-                        "role": "user",
-                        "content": question
-                    }
-                ],
-                max_tokens=500
+            return gemini_client.models.generate_content(
+                model="gemini-2.5-flash",
+                contents=f"You are a helpful assistant answering questions based on the following information:\n\n{knowledge_base}\n\nOnly answer questions based on this information. If the question cannot be answered from this information, politely say you don't have that information in your knowledge base.\n\nQuestion: {question}"
             )
         
         try:
             response = await bot.loop.run_in_executor(None, get_ai_response)
-            answer = response.choices[0].message.content
+            answer = response.text
             
             embed = discord.Embed(
                 title="🤖 AI Answer",
@@ -491,8 +481,6 @@ async def ask(ctx, *, question: str):
             await ctx.send(embed=embed)
         except Exception as e:
             error_message = f"Error: {str(e)[:100]}"
-            if "authentication" in str(e).lower() or "api key" in str(e).lower():
-                error_message = "The OpenAI API key is invalid or missing."
             embed = create_error_embed("AI Error", error_message)
             await ctx.send(embed=embed)
 
