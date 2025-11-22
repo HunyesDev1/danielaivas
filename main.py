@@ -14,7 +14,17 @@ bot = commands.Bot(command_prefix='?', intents=intents)
 gemini_api_key = os.environ.get("GEMINI_API_KEY")
 gemini_client = genai.Client(api_key=gemini_api_key) if gemini_api_key else None
 
-knowledge_base = ""
+knowledge_base = """Monkey Buddys VR features four main gamemodes: Casual, Rising Liquid, Infection, and Freeze Tag. Players can enjoy different challenges depending on which gamemode they choose.
+
+The game offers a variety of paid items in USD. Mod Menu V1 costs $9.99 and includes platforms, moon gravity, rainbow monkey, speed boost, and the car monkey. Mod Menu V2 costs $14.99 and adds sticky and cloud platforms, ragdoll physics, and push hands to the same features as V1. The Golden Menu, priced at $9.99, allows players to spawn gold, spawn gems, use a money gun, and turn themselves golden. Individual items include Spider Monkey for $9.99, which gives a webslinging ability, Jetpack and Grappler for $4.99 each, Size Changer for $14.99, and Push and Ragdoll for $4.99. Additionally, the Dark Matter Bundle costs $7.99 and includes a dark matter cape, mask, and crown.
+
+Currently, the game has two maps: Forest and Mall. Players spawn in the Cabin in the Forest. To reach the Mall, exit the cabin and follow the path to the right until you see a sign for the Mall. Inside the Mall, if you go a little ahead past Luxury Prime and through the stairs, you will find an area that leads to the Pool Room.
+
+Players can earn in-game money through a job called "The Dump," located in the Mall. To start, click the Start Job button on the screen inside The Dump. There are seven trashcans scattered across the Mall and Forest — five in the Mall and two in the Forest. Players must collect trash near each trashcan and put it into the trashcan to receive a trashbag. Bringing the trashbag back to the dumpster in The Dump gives 50 cash per bag. Completing all seven within the eight-minute time limit grants an additional 100 bonus, for a total of 450 cash.
+
+Joining lobbies depends on whether it is your first time playing or not. First-time players spawn in the tutorial; by following the path and jumping down, they automatically join a public lobby. Returning players spawn in the Cabin, and by going downstairs and exiting the cabin, they are automatically placed into a public lobby. For private lobbies, go downstairs to the board, select a gamemode, and enter a custom code to join or create a private lobby.
+
+The Board, located downstairs in the Cabin, has several tabs. The Lobby Tab provides Lobby Data such as room code and number of players and a Create/Join section for joining any codes or changing gamemodes. The Customizations Tab allows players to change color and face, although usernames are fixed to the player's Meta account. The Friends Tab lets players check their friends, join them, and add friends by holding a fist bump for five seconds. The Promo Tab is where players can redeem codes for rewards, with promo codes shared on the Discord server. Lastly, the Settings Tab allows players to adjust smooth turn, snap turn, and graphics settings."""
 ai_channel_id = None
 
 @bot.event
