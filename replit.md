@@ -19,6 +19,8 @@ All commands use the `?` prefix and return rich embed messages:
 AI-powered question answering based on custom knowledge:
 
 - **?setknowledge <text>** - (Admin only) Set the knowledge base text that the AI will use to answer questions
+- **?addknowledge <text>** - (Admin only) Add/append text to the existing knowledge base
+- **?clearknowledge** - (Admin only) Clear the entire knowledge base
 - **?ask <question>** - Ask the AI a question, and it will answer based on the knowledge base
 
 ### Embed Features

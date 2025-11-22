@@ -401,6 +401,55 @@ async def setknowledge_error(ctx, error):
         embed = create_error_embed("Missing Arguments", "Usage: `?setknowledge <text>`\nExample: `?setknowledge Our server is about gaming and we have weekly tournaments.`")
         await ctx.send(embed=embed)
 
+@bot.command(name='addknowledge')
+@commands.has_permissions(administrator=True)
+async def addknowledge(ctx, *, text: str):
+    global knowledge_base
+    knowledge_base += "\n" + text if knowledge_base else text
+    
+    embed = discord.Embed(
+        title="✅ Knowledge Base Updated",
+        description=f"Successfully added {len(text)} characters to the AI knowledge base.",
+        color=discord.Color.green(),
+        timestamp=discord.utils.utcnow()
+    )
+    embed.add_field(name="Updated by", value=ctx.author.mention, inline=False)
+    embed.add_field(name="Added Text Preview", value=text[:200] + ("..." if len(text) > 200 else ""), inline=False)
+    embed.add_field(name="Total Knowledge Base Size", value=f"{len(knowledge_base)} characters", inline=False)
+    
+    await ctx.send(embed=embed)
+
+@addknowledge.error
+async def addknowledge_error(ctx, error):
+    if isinstance(error, commands.MissingPermissions):
+        embed = create_error_embed("Missing Permissions", "Only administrators can add to the knowledge base.")
+        await ctx.send(embed=embed)
+    elif isinstance(error, commands.MissingRequiredArgument):
+        embed = create_error_embed("Missing Arguments", "Usage: `?addknowledge <text>`\nExample: `?addknowledge We also play Counter-Strike 2.`")
+        await ctx.send(embed=embed)
+
+@bot.command(name='clearknowledge')
+@commands.has_permissions(administrator=True)
+async def clearknowledge(ctx):
+    global knowledge_base
+    knowledge_base = ""
+    
+    embed = discord.Embed(
+        title="✅ Knowledge Base Cleared",
+        description="The AI knowledge base has been successfully cleared.",
+        color=discord.Color.green(),
+        timestamp=discord.utils.utcnow()
+    )
+    embed.add_field(name="Cleared by", value=ctx.author.mention, inline=False)
+    
+    await ctx.send(embed=embed)
+
+@clearknowledge.error
+async def clearknowledge_error(ctx, error):
+    if isinstance(error, commands.MissingPermissions):
+        embed = create_error_embed("Missing Permissions", "Only administrators can clear the knowledge base.")
+        await ctx.send(embed=embed)
+
 @bot.command(name='ask')
 async def ask(ctx, *, question: str):
     global knowledge_base
