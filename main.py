@@ -33,29 +33,32 @@ async def on_ready():
         print(f'Bot is ready! Logged in as {bot.user.name} (ID: {bot.user.id})')
         print('------')
 
-@bot.listen("on_message")
-async def ai_channel_listener(message):
+@bot.event
+async def on_message(message):
     global ai_channel_id, knowledge_base
     
-    if message.author == bot.user or message.content.startswith('?'):
+    if message.author == bot.user:
         return
     
-    if ai_channel_id and message.channel.id == ai_channel_id and knowledge_base:
-        async with message.channel.typing():
-            def get_ai_response():
-                return gemini_client.models.generate_content(
-                    model="gemini-2.5-flash",
-                    contents=f"You are a helpful assistant. Answer questions based on this information:\n\n{knowledge_base}\n\nIf the user's question cannot be answered from this information, respond with 'I don't have that information.'\n\nUser question: {message.content}"
-                )
-            
-            try:
-                response = await bot.loop.run_in_executor(None, get_ai_response)
-                answer = response.text
+    if not message.content.startswith('?'):
+        if ai_channel_id and message.channel.id == ai_channel_id and knowledge_base:
+            async with message.channel.typing():
+                def get_ai_response():
+                    return gemini_client.models.generate_content(
+                        model="gemini-2.5-flash",
+                        contents=f"You are a helpful assistant. Answer questions based on this information:\n\n{knowledge_base}\n\nIf the user's question cannot be answered from this information, respond with 'I don't have that information.'\n\nUser question: {message.content}"
+                    )
                 
-                if "i don't have that information" not in answer.lower():
-                    await message.reply(answer, mention_author=False)
-            except Exception as e:
-                pass
+                try:
+                    response = await bot.loop.run_in_executor(None, get_ai_response)
+                    answer = response.text
+                    
+                    if "i don't have that information" not in answer.lower():
+                        await message.reply(answer, mention_author=False)
+                except Exception as e:
+                    pass
+    
+    await bot.process_commands(message)
 
 def create_error_embed(title: str, description: str) -> discord.Embed:
     embed = discord.Embed(
