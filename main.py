@@ -421,15 +421,6 @@ async def setknowledge(ctx, *, text: str):
     
     await ctx.send(embed=embed)
 
-@setknowledge.error
-async def setknowledge_error(ctx, error):
-    if isinstance(error, commands.MissingPermissions):
-        embed = create_error_embed("Missing Permissions", "Only administrators can update the knowledge base.")
-        await ctx.send(embed=embed)
-    elif isinstance(error, commands.MissingRequiredArgument):
-        embed = create_error_embed("Missing Arguments", "Usage: `?setknowledge <text>`")
-        await ctx.send(embed=embed)
-
 @bot.command(name='addknowledge')
 @commands.has_permissions(administrator=True)
 async def addknowledge(ctx, *, text: str):
@@ -448,15 +439,6 @@ async def addknowledge(ctx, *, text: str):
     
     await ctx.send(embed=embed)
 
-@addknowledge.error
-async def addknowledge_error(ctx, error):
-    if isinstance(error, commands.MissingPermissions):
-        embed = create_error_embed("Missing Permissions", "Only administrators can add to the knowledge base.")
-        await ctx.send(embed=embed)
-    elif isinstance(error, commands.MissingRequiredArgument):
-        embed = create_error_embed("Missing Arguments", "Usage: `?addknowledge <text>`")
-        await ctx.send(embed=embed)
-
 @bot.command(name='clearknowledge')
 @commands.has_permissions(administrator=True)
 async def clearknowledge(ctx):
@@ -472,12 +454,6 @@ async def clearknowledge(ctx):
     embed.add_field(name="Cleared by", value=ctx.author.mention, inline=False)
     
     await ctx.send(embed=embed)
-
-@clearknowledge.error
-async def clearknowledge_error(ctx, error):
-    if isinstance(error, commands.MissingPermissions):
-        embed = create_error_embed("Missing Permissions", "Only administrators can clear the knowledge base.")
-        await ctx.send(embed=embed)
 
 @bot.command(name='setaichannel')
 @commands.has_permissions(administrator=True)
